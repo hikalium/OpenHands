@@ -274,16 +274,19 @@ describe("Messages virtualization", () => {
     renderMessages(events);
 
     expect(screen.getByTestId("virtualized-message-list")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("event-group-toggle"));
+    expect(screen.getByTestId("event-group-toggle")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     const toggles = screen.getAllByTestId("collapsible-thinking-toggle");
     expect(toggles).toHaveLength(2);
 
     fireEvent.click(toggles[0]);
 
-    // Both entries used to key on the row alone, so opening one opened both.
+    // Closing the first entry leaves the second entry open.
     const contents = screen.getAllByTestId("collapsible-thinking-content");
     expect(contents).toHaveLength(1);
-    expect(contents[0]).toHaveTextContent("first reasoning");
+    expect(contents[0]).toHaveTextContent("second reasoning");
   });
 
   it("restores a row's expanded state after it scrolls out and back", () => {
@@ -322,9 +325,6 @@ describe("Messages virtualization", () => {
       },
     };
     renderMessages(events);
-    // A reasoning-only reply folds into a group whose header is the "Thinking"
-    // disclosure, so its reasoning is reachable only once the group is open.
-    fireEvent.click(screen.getByTestId("event-group-toggle"));
     expect(screen.getByTestId("thinking-content")).toHaveTextContent(
       "Preserved reasoning",
     );

@@ -52,7 +52,9 @@ export function GenericEventMessage({
   const { t, i18n } = useTranslation("openhands");
   const persistedDisclosureKey = useRowExpansionKey(disclosureId ?? "details");
   const [showDetails, toggleDetails] = useStepDisclosure(
-    initiallyExpanded,
+    initiallyExpanded ||
+      title === t(I18nKey.THINKING$TITLE) ||
+      title === t(I18nKey.ACTION_MESSAGE$THINK),
     persistedDisclosureKey,
   );
   const disclosure = React.useContext(StepDisclosureContext);

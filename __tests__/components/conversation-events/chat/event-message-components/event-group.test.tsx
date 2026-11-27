@@ -265,7 +265,7 @@ describe("EventGroup", () => {
     expect(screen.getByTestId("spinner-icon")).toBeInTheDocument();
   });
 
-  it("shows Thinking with a spinner between steps of the live stage", () => {
+  it("opens the Thinking group between steps even without model reasoning", () => {
     const events = [
       makeBashObservation("o1", "a1", "ls"),
       makeBashObservation("o2", "a2", "pwd"),
@@ -280,6 +280,8 @@ describe("EventGroup", () => {
     expect(
       within(screen.getByRole("button")).getByText("ACTION_MESSAGE$THINK"),
     ).toBeInTheDocument();
+    expect(screen.getByRole("button")).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("child")).toBeVisible();
     expect(screen.getByTestId("spinner-icon")).toBeInTheDocument();
   });
 

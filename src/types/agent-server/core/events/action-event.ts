@@ -6,6 +6,7 @@ import {
   ChatCompletionMessageToolCall,
   ThinkingBlock,
   RedactedThinkingBlock,
+  ResponsesReasoningItem,
 } from "../base/event";
 
 export interface ActionEvent<T extends Action = Action> extends BaseEvent {
@@ -17,6 +18,7 @@ export interface ActionEvent<T extends Action = Action> extends BaseEvent {
   /**
    * Intermediate reasoning/thinking content from reasoning models
    */
+  responses_reasoning_item?: ResponsesReasoningItem | null;
   reasoning_content?: string | null;
 
   /**

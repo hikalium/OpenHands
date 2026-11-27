@@ -24,6 +24,11 @@ export interface BaseEvent {
   source: SourceType;
 }
 
+export interface ResponsesReasoningItem {
+  summary?: string[];
+  content?: string[] | null;
+}
+
 // LLM Message structure
 export interface Message {
   role: "user" | "system" | "assistant" | "tool";
@@ -31,6 +36,7 @@ export interface Message {
   cache_enabled?: boolean;
   vision_enabled?: boolean;
   tool_calls?: ChatCompletionMessageToolCall[];
+  responses_reasoning_item?: ResponsesReasoningItem | null;
   reasoning_content?: string | null;
   thinking_blocks?: (ThinkingBlock | RedactedThinkingBlock)[];
   name?: string;

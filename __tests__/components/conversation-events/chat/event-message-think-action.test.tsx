@@ -139,10 +139,8 @@ describe("EventMessage - ThinkAction rendering", () => {
     // The collapsible thinking wrapper should exist
     expect(screen.getByTestId("collapsible-thinking")).toBeInTheDocument();
 
-    // The thought content should NOT be visible initially (collapsed by default)
-    expect(
-      screen.queryByTestId("collapsible-thinking-content"),
-    ).not.toBeInTheDocument();
+    // The thought content is visible on first render.
+    expect(screen.getByTestId("collapsible-thinking-content")).toBeVisible();
   });
 
   it("should expand ThinkAction content when toggle is clicked", async () => {
@@ -160,7 +158,9 @@ describe("EventMessage - ThinkAction rendering", () => {
       />,
     );
 
-    // Click the toggle to expand
+    // Manual overrides still work in both directions.
+    await user.click(screen.getByTestId("collapsible-thinking-toggle"));
+    expect(screen.queryByTestId("collapsible-thinking-content")).toBeNull();
     await user.click(screen.getByTestId("collapsible-thinking-toggle"));
 
     // Now the content should be visible
@@ -190,7 +190,6 @@ describe("EventMessage - ThinkAction rendering", () => {
   });
 
   it("shows reasoning_content inside the step's own details", async () => {
-    const user = userEvent.setup();
     const bashEvent = createBashActionEvent(
       "bash-reasoning",
       "echo hello",
@@ -208,23 +207,16 @@ describe("EventMessage - ThinkAction rendering", () => {
       />,
     );
 
-    // No separate Thinking dropdown; the reasoning waits behind the step.
+    // The reasoning opens inside the step.
     expect(
       screen.queryByTestId("collapsible-thinking"),
     ).not.toBeInTheDocument();
-    expect(
-      screen.queryByText("I need to think carefully about this step."),
-    ).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "BUTTON$EXPAND" }));
-
     expect(screen.getByTestId("step-thinking")).toHaveTextContent(
       "I need to think carefully about this step.",
     );
   });
 
   it("shows thinking_blocks inside the step's own details", async () => {
-    const user = userEvent.setup();
     const bashEvent = createBashActionEvent(
       "bash-thinking-blocks",
       "echo hello",
@@ -251,7 +243,6 @@ describe("EventMessage - ThinkAction rendering", () => {
     expect(
       screen.queryByTestId("collapsible-thinking"),
     ).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "BUTTON$EXPAND" }));
     expect(screen.getByTestId("step-thinking")).toHaveTextContent(
       "Extended thinking block content here.",
     );
