@@ -538,10 +538,16 @@ export const Messages: React.FC<MessagesProps> = React.memo(
         item.events.length === 1 && !item.session && !item.reasoning?.length;
       // A group that forms around a step the user opened starts open, so
       // that step stays visible.
+      const containsThinking =
+        !!item.reasoning?.length ||
+        item.events.some((event) =>
+          (isActionEvent(event) && event.action.kind === "ThinkAction") ||
+          (isObservationEvent(event) && event.observation.kind === "ThinkObservation")
+        );
       const groupOpen =
-        item.session?.open ??
         openRows.get(`group:${groupKey}`) ??
-        item.events.some((event) => openRows.get(getStepKey(event)));
+        (item.session?.open || containsThinking ||
+          item.events.some((event) => openRows.get(getStepKey(event))));
       const Reasoning =
         item.events.length === 0 && !item.session
           ? ThinkingContent
@@ -564,7 +570,7 @@ export const Messages: React.FC<MessagesProps> = React.memo(
                 useSessionActivityStore
                   .getState()
                   .setOpen(sessionKey, item.session.id, open);
-              else setRowOpen(`group:${groupKey}`, open);
+              setRowOpen(`group:${groupKey}`, open);
             }}
           >
             {item.session && (
