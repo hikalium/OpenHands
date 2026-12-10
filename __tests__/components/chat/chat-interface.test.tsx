@@ -1126,9 +1126,7 @@ describe("ChatInterface - Auto-scroll on submit (issue #817)", () => {
     ) as HTMLElement | null;
     expect(scrollContainer).not.toBeNull();
 
-    // Let the mount-time auto-scroll rAF (which re-arms autoScroll=true)
-    // run and settle BEFORE the scroll-up sim. Otherwise that rAF would
-    // fire later and undo the autoScroll=false precondition for the bug.
+    // Let the mount-time scroll settle before simulating a reader in history.
     await new Promise((r) => {
       setTimeout(r, 0);
     });
@@ -1223,8 +1221,8 @@ describe("ChatInterface - Auto-scroll on submit (issue #817)", () => {
     });
     scrollWrites.length = 0;
 
-    // Act: an in-progress goal advances — a store update only, with no change
-    // to `renderableEvents` (in-progress goal events are filtered out).
+    // An in-progress goal adds height but does not add a renderable event.
+    Object.defineProperty(scrollContainer!, "scrollHeight", { value: 10120 });
     act(() => {
       useGoalStore.getState().setStatus("test-conversation-id", {
         active: true,
@@ -1240,7 +1238,7 @@ describe("ChatInterface - Auto-scroll on submit (issue #817)", () => {
     // Without wiring the active goal status into that effect, scrollWrites
     // would stay empty.
     await waitFor(() => {
-      expect(scrollWrites).toContain(10000);
+      expect(scrollWrites).toContain(9320);
     });
   });
 });

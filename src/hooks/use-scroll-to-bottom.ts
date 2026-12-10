@@ -3,7 +3,6 @@ import {
   useState,
   useCallback,
   useRef,
-  useEffect,
   useLayoutEffect,
 } from "react";
 
@@ -17,17 +16,19 @@ import {
 export const BOTTOM_THRESHOLD_PX = 20;
 
 /**
- * @param followContent Content is growing in place (a streamed reply), so keep
- *   the bottom in view frame by frame while the user is pinned to it.
+ * @param contentRef Optional natural-height content inside the scroll area.
  */
 export function useScrollToBottom(
   scrollRef: RefObject<HTMLDivElement | null>,
-  followContent = false,
+  contentRef?: RefObject<HTMLDivElement | null>,
 ) {
-  // Track whether the user is currently near the bottom of the scroll area.
-  // Used by consumers to decide whether to scroll when new UI elements appear.
-  // NOT used for automatic content-following.
-  const [autoscroll, setAutoscroll] = useState(true);
+  const [autoScroll, setAutoScrollState] = useState(true);
+  // Resize/scroll callbacks can both run before React commits the new state.
+  const autoScrollRef = useRef(true);
+  const setAutoScroll = useCallback((value: boolean) => {
+    autoScrollRef.current = value;
+    setAutoScrollState(value);
+  }, []);
 
   // Track whether the user is currently at the bottom of the scroll area
   const [hitBottom, setHitBottom] = useState(true);
@@ -47,82 +48,76 @@ export function useScrollToBottom(
       const isCurrentlyAtBottom = isAtBottom(e);
       setHitBottom(isCurrentlyAtBottom);
 
-      // Get current scroll position
       const currentScrollTop = e.scrollTop;
-
-      // Detect scroll direction
-      const isScrollingUp = currentScrollTop < prevScrollTopRef.current;
-
-      // Update previous scroll position for next comparison
-      prevScrollTopRef.current = currentScrollTop;
-
-      // Turn off autoscroll only when scrolling up
-      if (isScrollingUp) {
-        setAutoscroll(false);
-      }
-
-      // Turn on autoscroll when scrolled to the bottom
       if (isCurrentlyAtBottom) {
-        setAutoscroll(true);
+        setAutoScroll(true);
+      } else if (currentScrollTop < prevScrollTopRef.current) {
+        setAutoScroll(false);
       }
+      prevScrollTopRef.current = currentScrollTop;
     },
-    [isAtBottom],
+    [isAtBottom, setAutoScroll],
   );
 
-  // Scroll to bottom on manual click only
+  const followLayout = useCallback(() => {
+    const dom = scrollRef.current;
+    if (!dom) return;
+    if (autoScrollRef.current) {
+      // The scroll event may not yet have been delivered when new content
+      // lays out. A clamp caused by shrinking content is still at the end.
+      if (dom.scrollTop < prevScrollTopRef.current - 1 && !isAtBottom(dom)) {
+        setAutoScroll(false);
+      } else {
+        const bottom = Math.max(0, dom.scrollHeight - dom.clientHeight);
+        if (Math.abs(dom.scrollTop - bottom) > 1) dom.scrollTop = bottom;
+      }
+    }
+    prevScrollTopRef.current = dom.scrollTop;
+    setHitBottom(isAtBottom(dom));
+  }, [isAtBottom, scrollRef, setAutoScroll]);
+
+  // Explicit actions (jump to bottom and send) re-arm following.
   const scrollDomToBottom = useCallback(() => {
     const dom = scrollRef.current;
     if (dom) {
       requestAnimationFrame(() => {
-        setAutoscroll(true);
+        if (scrollRef.current !== dom) return;
+        setAutoScroll(true);
         setHitBottom(true);
-
         dom.scrollTop = dom.scrollHeight;
+        prevScrollTopRef.current = dom.scrollTop;
       });
     }
-  }, [scrollRef]);
+  }, [scrollRef, setAutoScroll]);
 
-  // A streamed reply grows inside a single event, so nothing re-renders to
-  // scroll it into view. The user scrolling up is read from the element each
-  // frame: the `autoscroll` state that records it lags a render behind, and
-  // following until then would yank them back down.
-  const autoscrollRef = useRef(autoscroll);
-  useLayoutEffect(() => {
-    autoscrollRef.current = autoscroll;
-  }, [autoscroll]);
-
-  useEffect(() => {
+  const scrollDomToBottomIfFollowing = useCallback(() => {
     const dom = scrollRef.current;
-    if (!followContent || !dom || typeof requestAnimationFrame !== "function") {
+    if (!dom || !autoScrollRef.current) return;
+    requestAnimationFrame(() => {
+      if (scrollRef.current === dom) followLayout();
+    });
+  }, [followLayout, scrollRef]);
+
+  useLayoutEffect(() => {
+    const dom = scrollRef.current;
+    const content = contentRef?.current;
+    if (!dom || !content || typeof ResizeObserver === "undefined") {
       return undefined;
     }
-
-    let lastTop = dom.scrollTop;
-    let frame = 0;
-    const follow = () => {
-      const bottom = dom.scrollHeight - dom.clientHeight;
-      if (autoscrollRef.current) {
-        // Content shrinking also lowers scrollTop, but leaves it at the bottom.
-        if (dom.scrollTop < lastTop - 1 && dom.scrollTop < bottom - 1) {
-          autoscrollRef.current = false;
-          setAutoscroll(false);
-        } else if (dom.scrollTop < bottom - 1) {
-          dom.scrollTop = bottom;
-        }
-      }
-      lastTop = dom.scrollTop;
-      frame = requestAnimationFrame(follow);
-    };
-
-    frame = requestAnimationFrame(follow);
-    return () => cancelAnimationFrame(frame);
-  }, [followContent, scrollRef]);
+    // Reasoning, tool output and completed markdown all change the layout
+    // without necessarily appending an event or animating streamed words.
+    const observer = new ResizeObserver(followLayout);
+    observer.observe(content);
+    observer.observe(dom);
+    return () => observer.disconnect();
+  }, [contentRef, followLayout, scrollRef]);
 
   return {
     scrollRef,
-    autoScroll: autoscroll,
-    setAutoScroll: setAutoscroll,
+    autoScroll,
+    setAutoScroll,
     scrollDomToBottom,
+    scrollDomToBottomIfFollowing,
     hitBottom,
     setHitBottom,
     onChatBodyScroll,

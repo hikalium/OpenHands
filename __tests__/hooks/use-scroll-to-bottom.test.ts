@@ -51,7 +51,6 @@ describe("useScrollToBottom", () => {
     it("does NOT scroll on initial render", () => {
       renderHook(() => useScrollToBottom(ref));
 
-      // No useLayoutEffect means no automatic scroll-to-bottom
       expect(mock.scrollTopSetter).not.toHaveBeenCalled();
     });
 
@@ -123,30 +122,26 @@ describe("useScrollToBottom", () => {
       expect(result.current.autoScroll).toBe(true);
     });
   });
-  describe("following content that grows in place", () => {
-    let frames: Map<number, FrameRequestCallback>;
-    const tick = () => {
-      const scheduled = [...frames.values()];
-      frames.clear();
-      act(() => scheduled.forEach((callback) => callback(0)));
-    };
+  describe("following changes to transcript layout", () => {
+    const contentRef = { current: document.createElement("div") };
+    let resize: () => void;
+    let observe: ReturnType<typeof vi.fn>;
+    let disconnect: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
-      frames = new Map();
-      let nextHandle = 1;
+      observe = vi.fn();
+      disconnect = vi.fn();
       vi.stubGlobal(
-        "requestAnimationFrame",
-        (callback: FrameRequestCallback) => {
-          const handle = nextHandle;
-          nextHandle += 1;
-          frames.set(handle, callback);
-          return handle;
+        "ResizeObserver",
+        class {
+          observe = observe;
+          disconnect = disconnect;
+
+          constructor(callback: () => void) {
+            resize = () => act(callback);
+          }
         },
       );
-      vi.stubGlobal("cancelAnimationFrame", (handle: number) => {
-        frames.delete(handle);
-      });
-      // Pinned to the bottom: 1000 - 500.
       mock.state.scrollTop = 500;
     });
 
@@ -154,67 +149,76 @@ describe("useScrollToBottom", () => {
       vi.unstubAllGlobals();
     });
 
-    it("keeps the bottom in view as the content grows", () => {
-      renderHook(() => useScrollToBottom(ref, true));
+    it("follows text growing in an existing row and viewport changes, without a render", () => {
+      const { unmount } = renderHook(() => useScrollToBottom(ref, contentRef));
+      expect(observe).toHaveBeenCalledWith(contentRef.current);
+      expect(observe).toHaveBeenCalledWith(ref.current);
 
       mock.state.scrollHeight = 1100;
-      tick();
+      resize();
       expect(mock.state.scrollTop).toBe(600);
+
+      mock.state.clientHeight = 400;
+      resize();
+      expect(mock.state.scrollTop).toBe(700);
+
+      unmount();
+      expect(disconnect).toHaveBeenCalledOnce();
     });
 
-    it("stops following as soon as the user scrolls up", () => {
-      const { result } = renderHook(() => useScrollToBottom(ref, true));
-      tick();
+    it("stops before the scroll event arrives and resumes on return to the bottom", () => {
+      const { result } = renderHook(() => useScrollToBottom(ref, contentRef));
+      resize();
 
-      // The user scrolls up before React has re-rendered with autoScroll off.
       mock.state.scrollTop = 300;
       mock.state.scrollHeight = 1100;
-      tick();
+      resize();
       expect(mock.state.scrollTop).toBe(300);
-      expect(result.current.autoScroll).toBe(false);
+      expect(result.current.hitBottom).toBe(false);
 
       mock.state.scrollHeight = 1200;
-      tick();
+      resize();
       expect(mock.state.scrollTop).toBe(300);
+
+      mock.state.scrollTop = 700;
+      act(() => result.current.onChatBodyScroll(mock.element));
+      mock.state.scrollHeight = 1300;
+      resize();
+      expect(mock.state.scrollTop).toBe(800);
     });
 
-    it("does not mistake the content shrinking for the user scrolling up", () => {
-      const { result } = renderHook(() => useScrollToBottom(ref, true));
-      tick();
+    it("stays pinned when the browser clamps a shorter transcript", () => {
+      renderHook(() => useScrollToBottom(ref, contentRef));
+      resize();
 
-      // The browser clamps scrollTop when the content gets shorter.
       mock.state.scrollHeight = 950;
       mock.state.scrollTop = 450;
-      tick();
+      resize();
       mock.state.scrollHeight = 1050;
-      tick();
-
-      expect(result.current.autoScroll).toBe(true);
+      resize();
       expect(mock.state.scrollTop).toBe(550);
     });
 
-    it("leaves the scroll position alone when the user is not pinned", () => {
-      const { result } = renderHook(() => useScrollToBottom(ref, true));
-      act(() => result.current.setAutoScroll(false));
-      mock.state.scrollTop = 100;
-
-      mock.state.scrollHeight = 1100;
-      tick();
-      expect(mock.state.scrollTop).toBe(100);
-    });
-
-    it("only runs while content is growing", () => {
-      const { rerender } = renderHook(
-        ({ follow }) => useScrollToBottom(ref, follow),
-        { initialProps: { follow: false } },
+    it("does not pull the reader back if they scroll up before a queued follow runs", () => {
+      let frame: FrameRequestCallback | undefined;
+      vi.stubGlobal(
+        "requestAnimationFrame",
+        (callback: FrameRequestCallback) => {
+          frame = callback;
+          return 1;
+        },
       );
-      expect(frames.size).toBe(0);
+      const { result } = renderHook(() => useScrollToBottom(ref, contentRef));
+      resize();
+      result.current.scrollDomToBottomIfFollowing();
 
-      rerender({ follow: true });
-      expect(frames.size).toBe(1);
-
-      rerender({ follow: false });
-      expect(frames.size).toBe(0);
+      act(() => {
+        mock.state.scrollTop = 300;
+        result.current.onChatBodyScroll(mock.element);
+        mock.state.scrollHeight = 1100;
+        frame?.(0);
+      });
+      expect(mock.state.scrollTop).toBe(300);
     });
   });
 });

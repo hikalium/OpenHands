@@ -26,7 +26,6 @@ import { InteractiveChatBox } from "./interactive-chat-box";
 import { AgentState } from "#/types/agent-state";
 import { useFilteredEvents } from "#/hooks/use-filtered-events";
 import { useScrollToBottom } from "#/hooks/use-scroll-to-bottom";
-import { useIsRevealingStreamedText } from "#/hooks/use-streamed-text";
 import { useLoadOlderEvents } from "#/hooks/use-load-older-events";
 import { useClampDragSelection } from "#/hooks/chat/use-clamp-drag-selection";
 import {
@@ -154,6 +153,7 @@ export function ChatInterface({
   );
   const { t } = useTranslation("openhands");
   const scrollRef = React.useRef<HTMLDivElement>(null);
+  const scrollContentRef = React.useRef<HTMLDivElement>(null);
   useClampDragSelection(scrollRef);
   // The message list virtualizes against this element, so it needs the DOM
   // node itself (a ref owned here would never re-render `Messages` once
@@ -169,17 +169,15 @@ export function ChatInterface({
   // drop a scroll correction still buffered from the prepended rows'
   // measurement, which would otherwise apply the same shift a second time.
   const messagesRef = React.useRef<MessagesHandle>(null);
-  // A streamed reply grows inside one event as it is revealed, so follow it
-  // frame by frame while it does.
-  const isRevealingStreamedText = useIsRevealingStreamedText();
   const {
     scrollDomToBottom,
+    scrollDomToBottomIfFollowing,
     onChatBodyScroll,
     hitBottom,
     autoScroll,
     setAutoScroll,
     setHitBottom,
-  } = useScrollToBottom(scrollRef, isRevealingStreamedText);
+  } = useScrollToBottom(scrollRef, scrollContentRef);
   const {
     mutate: newConversationCommand,
     isPending: isNewConversationPending,
@@ -669,16 +667,12 @@ export function ChatInterface({
       return;
     }
 
-    if (autoScroll) {
-      scrollDomToBottom();
-    }
-    // Note: We intentionally exclude autoScroll from deps because we only want
-    // to scroll when message content changes, not when autoScroll state changes.
+    scrollDomToBottomIfFollowing();
   }, [
     renderableEvents.length,
     hasPendingUserMessages,
     activeGoalScrollKey,
-    scrollDomToBottom,
+    scrollDomToBottomIfFollowing,
   ]);
 
   // Second pass for the "load older" restore above. The height delta it applies
@@ -845,68 +839,75 @@ export function ChatInterface({
               CHAT_SCROLL_BOTTOM_PADDING_CLASS_NAME,
             )}
           >
-            {isChatLoading && isReturningToConversation && (
-              <ChatMessagesSkeleton />
-            )}
+            <div
+              ref={scrollContentRef}
+              className="flex shrink-0 flex-col gap-2"
+            >
+              {isChatLoading && isReturningToConversation && (
+                <ChatMessagesSkeleton />
+              )}
 
-            {isChatLoading && !isReturningToConversation && (
-              <div
-                className="flex justify-center"
-                data-testid="loading-spinner"
-              >
-                <LoadingSpinner size="small" />
-              </div>
-            )}
+              {isChatLoading && !isReturningToConversation && (
+                <div
+                  className="flex justify-center"
+                  data-testid="loading-spinner"
+                >
+                  <LoadingSpinner size="small" />
+                </div>
+              )}
 
-            {isLoadingOlderEvents && (
-              <div
-                className="flex items-center justify-center gap-2 py-3 text-sm text-text-tertiary"
-                data-testid="loading-older-events"
-              >
-                <LoadingSpinner size="small" />
-                <span>{t(I18nKey.CHAT_INTERFACE$FETCHING_OLDER_MESSAGES)}</span>
-              </div>
-            )}
+              {isLoadingOlderEvents && (
+                <div
+                  className="flex items-center justify-center gap-2 py-3 text-sm text-text-tertiary"
+                  data-testid="loading-older-events"
+                >
+                  <LoadingSpinner size="small" />
+                  <span>
+                    {t(I18nKey.CHAT_INTERFACE$FETCHING_OLDER_MESSAGES)}
+                  </span>
+                </div>
+              )}
 
-            {/*
-             * Render whenever there's anything to display. Previously this
-             * was gated on `conversationUserEventsExist`, but with the lazy
-             * "50 most recent" REST fetch the initial window may not include
-             * any `source: "user"` events (long agent runs between user
-             * turns). That left the chat blank, leaving the user nothing to
-             * scroll — which is why "scroll up to load older" appeared
-             * broken. The empty-state ChatSuggestions block above still
-             * keeps its own gate (`!userEventsExist && !hasSubstantiveAgentActions`)
-             * so brand-new conversations show suggestions, not an empty chat.
-             */}
-            {/* /model entries created before any event is rendered are
+              {/*
+               * Render whenever there's anything to display. Previously this
+               * was gated on `conversationUserEventsExist`, but with the lazy
+               * "50 most recent" REST fetch the initial window may not include
+               * any `source: "user"` events (long agent runs between user
+               * turns). That left the chat blank, leaving the user nothing to
+               * scroll — which is why "scroll up to load older" appeared
+               * broken. The empty-state ChatSuggestions block above still
+               * keeps its own gate (`!userEventsExist && !hasSubstantiveAgentActions`)
+               * so brand-new conversations show suggestions, not an empty chat.
+               */}
+              {/* /model entries created before any event is rendered are
               anchored to `null` and live above the message list. */}
-            <ModelMessages
-              conversationId={conversationId}
-              anchorEventId={null}
-            />
-
-            {!isTask && showConversationMessages && (
-              <Messages
-                ref={messagesRef}
-                hasOlderEvents={hasMoreOlderEvents}
-                messages={renderableEvents}
-                allEvents={allConversationEvents}
-                pendingMessages={pendingUserMessages}
-                pendingSessionId={isSessionStarting ? session?.id : undefined}
-                scrollParent={scrollElement}
+              <ModelMessages
+                conversationId={conversationId}
+                anchorEventId={null}
               />
-            )}
-            {isTask && (
-              <>
-                {pendingUserMessages}
-                <TaskStartupProgress />
-              </>
-            )}
 
-            {/* Goal-loop status sits at the end of the message flow — above the
+              {!isTask && showConversationMessages && (
+                <Messages
+                  ref={messagesRef}
+                  hasOlderEvents={hasMoreOlderEvents}
+                  messages={renderableEvents}
+                  allEvents={allConversationEvents}
+                  pendingMessages={pendingUserMessages}
+                  pendingSessionId={isSessionStarting ? session?.id : undefined}
+                  scrollParent={scrollElement}
+                />
+              )}
+              {isTask && (
+                <>
+                  {pendingUserMessages}
+                  <TaskStartupProgress />
+                </>
+              )}
+
+              {/* Goal-loop status sits at the end of the message flow — above the
               composer and its typing indicator — so progress stays in view. */}
-            <GoalStatusBanner conversationId={conversationId} />
+              <GoalStatusBanner conversationId={conversationId} />
+            </div>
           </div>
 
           <div className={CHAT_COMPOSER_CLASS_NAME}>

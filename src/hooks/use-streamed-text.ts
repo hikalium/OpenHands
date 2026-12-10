@@ -1,34 +1,7 @@
 import React from "react";
-import { create } from "zustand";
 
 /** Smooth bursts without holding received text for more than 100ms. */
 const MAX_REVEAL_MS = 100;
-
-/**
- * Hooks still revealing text, so the chat can keep following a reply that is
- * still typing out after its stream has already finished.
- */
-const useRevealingStore = create<{ ids: ReadonlySet<symbol> }>(() => ({
-  ids: new Set(),
-}));
-
-const setRevealing = (id: symbol, isRevealing: boolean) =>
-  useRevealingStore.setState((state) => {
-    if (state.ids.has(id) === isRevealing) {
-      return state;
-    }
-    const ids = new Set(state.ids);
-    if (isRevealing) {
-      ids.add(id);
-    } else {
-      ids.delete(id);
-    }
-    return { ids };
-  });
-
-/** Whether any streamed text is still being revealed on screen. */
-export const useIsRevealingStreamedText = () =>
-  useRevealingStore((state) => state.ids.size > 0);
 
 /** Smooth live deltas briefly; completed replies are immediately readable. */
 export function useStreamedText(target: string, streaming = true): string {
@@ -37,7 +10,6 @@ export function useStreamedText(target: string, streaming = true): string {
   // Keep fractional positions when a short chunk advances less than one character.
   const positionRef = React.useRef(target.length);
   const frameRef = React.useRef<number | null>(null);
-  const [revealId] = React.useState(() => Symbol("streamed-text"));
 
   React.useEffect(() => {
     const commit = (next: string) => {
@@ -75,21 +47,17 @@ export function useStreamedText(target: string, streaming = true): string {
 
       if (nextLength < target.length) {
         frameRef.current = requestAnimationFrame(tick);
-      } else {
-        setRevealing(revealId, false);
       }
     };
 
-    setRevealing(revealId, true);
     frameRef.current = requestAnimationFrame(tick);
     return () => {
-      setRevealing(revealId, false);
       if (frameRef.current !== null) {
         cancelAnimationFrame(frameRef.current);
         frameRef.current = null;
       }
     };
-  }, [target, revealId, streaming]);
+  }, [target, streaming]);
 
   return streaming ? revealed : target;
 }

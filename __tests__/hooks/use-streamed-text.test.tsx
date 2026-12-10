@@ -1,9 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import {
-  useIsRevealingStreamedText,
-  useStreamedText,
-} from "#/hooks/use-streamed-text";
+import { useStreamedText } from "#/hooks/use-streamed-text";
 
 /** Drive `requestAnimationFrame` by hand so the reveal cadence is explicit. */
 function manualFrames() {
@@ -127,20 +124,6 @@ describe("useStreamedText", () => {
     frames.tick(7); // At most 112ms after the model stopped
     expect(result.current).toBe("x".repeat(length));
     expect(frames.pending()).toBe(0);
-  });
-
-  it("reports while text is still being revealed", () => {
-    const revealing = renderHook(() => useIsRevealingStreamedText());
-    const { rerender } = renderHook(({ text }) => useStreamedText(text), {
-      initialProps: { text: "Hi" },
-    });
-    expect(revealing.result.current).toBe(false);
-
-    rerender({ text: `Hi${"x".repeat(40)}` });
-    expect(revealing.result.current).toBe(true);
-
-    frames.tick(60);
-    expect(revealing.result.current).toBe(false);
   });
 
   it("snaps when the text is not an extension of what is shown", () => {
