@@ -77,7 +77,8 @@ import { trackError } from "#/utils/error-handler";
 import { getUnreadableEventFileReason } from "#/utils/unreadable-event-file-error";
 import { matchesPendingConversationId } from "#/utils/pending-task-message-link";
 import { useReadConversationFile } from "#/hooks/mutation/use-read-conversation-file";
-import useMetricsStore, { type MetricsState } from "#/stores/metrics-store";
+import useMetricsStore from "#/stores/metrics-store";
+import { combineUsageMetrics } from "#/utils/conversation-metrics";
 import {
   useConversationHistory,
   usePersistedConversationHistory,
@@ -380,61 +381,13 @@ export function ConversationWebSocketProvider({
       event: ConversationStateUpdateEventStats,
       sourceConversationId: string,
     ) => {
-      const usageToMetrics = event.value.usage_to_metrics;
-      if (!usageToMetrics) {
-        return;
-      }
-
-      // usage_to_metrics is keyed by arbitrary LLM usage ids ("default",
-      // "condenser", "profile:<name>:<uuid>", …) — combine across all of
-      // them, mirroring getCombinedMetrics on the REST path.
-      const combined = Object.values(usageToMetrics).reduce<{
-        cost: number;
-        maxBudgetPerTask: number | null;
-        usage: MetricsState["usage"];
-      }>(
-        (acc, metrics) => {
-          acc.cost += metrics.accumulated_cost;
-          if (
-            acc.maxBudgetPerTask === null &&
-            metrics.max_budget_per_task !== null
-          ) {
-            acc.maxBudgetPerTask = metrics.max_budget_per_task;
-          }
-          const tokenUsage = metrics.accumulated_token_usage;
-          if (tokenUsage) {
-            acc.usage = {
-              prompt_tokens:
-                (acc.usage?.prompt_tokens ?? 0) + tokenUsage.prompt_tokens,
-              completion_tokens:
-                (acc.usage?.completion_tokens ?? 0) +
-                tokenUsage.completion_tokens,
-              cache_read_tokens:
-                (acc.usage?.cache_read_tokens ?? 0) +
-                tokenUsage.cache_read_tokens,
-              cache_write_tokens:
-                (acc.usage?.cache_write_tokens ?? 0) +
-                tokenUsage.cache_write_tokens,
-              context_window: Math.max(
-                acc.usage?.context_window ?? 0,
-                tokenUsage.context_window,
-              ),
-              per_turn_token: Math.max(
-                acc.usage?.per_turn_token ?? 0,
-                tokenUsage.per_turn_token,
-              ),
-            };
-          }
-          return acc;
-        },
-        { cost: 0, maxBudgetPerTask: null, usage: null },
-      );
-
+      const metrics = combineUsageMetrics(event.value);
       useMetricsStore.getState().setMetrics(
         {
-          cost: combined.cost,
-          max_budget_per_task: combined.maxBudgetPerTask,
-          usage: combined.usage,
+          cost: metrics.accumulated_cost,
+          max_budget_per_task: metrics.max_budget_per_task,
+          usage: metrics.accumulated_token_usage,
+          context_usage_revision: metrics.context_usage_revision,
         },
         sourceConversationId,
       );

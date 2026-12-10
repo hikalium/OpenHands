@@ -1,14 +1,18 @@
 import { useEffect, useRef } from "react";
 import useMetricsStore from "#/stores/metrics-store";
 import { useEventStore } from "#/stores/use-event-store";
-import { isCondensationEvent } from "#/types/agent-server/type-guards";
+import {
+  isCondensationEvent,
+  isContextCompactionEvent,
+} from "#/types/agent-server/type-guards";
 
 /** How long to wait after a Condensation event for a lower per_turn_token. */
 const METRICS_SETTLE_MS = 2_500;
 /** Give up waiting for condensation / metrics and surface whatever we have. */
 const DEFAULT_TIMEOUT_MS = 90_000;
 
-export type ContextCompactionOutcome = "compacted" | "no_change" | "timeout";
+export type ContextCompactionOutcome =
+  "compacted" | "no_change" | "failed" | "timeout";
 
 export interface ContextCompactionResult {
   beforeToken: number;
@@ -17,6 +21,7 @@ export interface ContextCompactionResult {
   /**
    * "compacted" — a Condensation event landed and per_turn_token dropped.
    * "no_change" — a Condensation event landed but no token drop was measured.
+   * "failed" — the runtime reported that compaction failed.
    * "timeout" — no Condensation event arrived in time; compaction did not
    * happen (or was never processed), so this is a failure, not a no-op.
    */
@@ -55,9 +60,8 @@ interface UseAwaitContextCompactionOptions {
 }
 
 /**
- * Waits for a post-request Condensation event (and ideally a lower
- * `per_turn_token` in the live metrics store), then reports how many tokens
- * were freed. The HTTP `/condense` ack only means work *started*.
+ * Report the runtime's measured reduction, or fall back to watching
+ * Condensation and metrics on older runtimes.
  */
 export function useAwaitContextCompaction({
   beforeToken,
@@ -75,6 +79,7 @@ export function useAwaitContextCompaction({
 
     let completed = false;
     let sawCondensation = false;
+    let hasProgressEvents = false;
     let settleTimer: ReturnType<typeof setTimeout> | undefined;
     const knownEventIds = baselineEventIds
       ? new Set(baselineEventIds)
@@ -83,19 +88,23 @@ export function useAwaitContextCompaction({
     const readAfterToken = () =>
       useMetricsStore.getState().usage?.per_turn_token ?? beforeToken;
 
-    const finish = (afterToken: number, outcome: ContextCompactionOutcome) => {
+    const finish = (
+      afterToken: number,
+      outcome: ContextCompactionOutcome,
+      measuredBefore = beforeToken,
+    ) => {
       if (completed) {
         return;
       }
       completed = true;
       onCompleteRef.current(
-        buildContextCompactionResult(beforeToken, afterToken, outcome),
+        buildContextCompactionResult(measuredBefore, afterToken, outcome),
       );
     };
 
     const finishFromMetricsIfReady = () => {
       const afterToken = readAfterToken();
-      if (sawCondensation && afterToken < beforeToken) {
+      if (!hasProgressEvents && sawCondensation && afterToken < beforeToken) {
         finish(afterToken, "compacted");
         return true;
       }
@@ -118,14 +127,34 @@ export function useAwaitContextCompaction({
           }
           knownEventIds.add(eventId);
         }
-        if (!isCondensationEvent(event)) {
-          continue;
+        if (isContextCompactionEvent(event) && !event.isFromPlanningAgent) {
+          hasProgressEvents = true;
+          const progress = event.value;
+          if (progress.status === "completed") {
+            const { before_tokens: before, after_tokens: after } = progress;
+            if (before != null && after != null) {
+              finish(after, after < before ? "compacted" : "no_change", before);
+            } else {
+              finish(beforeToken, "no_change");
+            }
+            return;
+          }
+          if (progress.status === "failed") {
+            finish(beforeToken, "failed");
+            return;
+          }
+        } else if (isCondensationEvent(event) && !hasProgressEvents) {
+          sawCondensation = true;
         }
-        sawCondensation = true;
-        if (!finishFromMetricsIfReady()) {
-          scheduleSettleFinish();
-        }
-        return;
+      }
+      if (hasProgressEvents) {
+        clearTimeout(settleTimer);
+      } else if (
+        sawCondensation &&
+        !settleTimer &&
+        !finishFromMetricsIfReady()
+      ) {
+        scheduleSettleFinish();
       }
     };
 
@@ -150,7 +179,10 @@ export function useAwaitContextCompaction({
     const timeoutTimer = setTimeout(() => {
       // No Condensation event in time means the compaction never landed —
       // a failure, not a "nothing to compact" no-op.
-      finish(readAfterToken(), sawCondensation ? "no_change" : "timeout");
+      finish(
+        readAfterToken(),
+        sawCondensation && !hasProgressEvents ? "no_change" : "timeout",
+      );
     }, timeoutMs);
 
     return () => {

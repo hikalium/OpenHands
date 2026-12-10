@@ -57,6 +57,8 @@ describe("useContextWindowUsage", () => {
       cost: null,
       max_budget_per_task: null,
       usage: null,
+      context_usage_revision: undefined,
+      sourceConversationId: CONVERSATION.id,
     });
     useActiveConversationMock.mockReturnValue({ data: CONVERSATION });
     useConversationMetricsMock.mockReturnValue({ data: undefined });
@@ -85,6 +87,25 @@ describe("useContextWindowUsage", () => {
 
     expect(result.current).toEqual({
       perTurnToken: 500,
+      contextWindow: 128_000,
+    });
+  });
+
+  it("prefers a compacted REST snapshot over an older websocket replay", () => {
+    useMetricsStore.setState({
+      usage: storeUsage(128_000, 15_000),
+      context_usage_revision: 3,
+    });
+    useConversationMetricsMock.mockReturnValue({
+      data: {
+        accumulated_token_usage: restUsage(128_000, 7_000),
+        context_usage_revision: 4,
+      },
+    });
+
+    const { result } = renderHook(() => useContextWindowUsage());
+    expect(result.current).toEqual({
+      perTurnToken: 7_000,
       contextWindow: 128_000,
     });
   });

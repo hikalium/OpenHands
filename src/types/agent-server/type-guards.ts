@@ -33,6 +33,7 @@ import { ActionEvent } from "./core/events/action-event";
 import {
   ConversationStateUpdateEvent,
   ConversationStateUpdateEventAgentStatus,
+  ConversationStateUpdateEventContextCompaction,
   ConversationStateUpdateEventFullState,
   ConversationStateUpdateEventStats,
   ConversationStateUpdateEventGoal,
@@ -275,6 +276,11 @@ export const isStatsConversationStateUpdateEvent = (
 export const isGoalConversationStateUpdateEvent = (
   event: ConversationStateUpdateEvent,
 ): event is ConversationStateUpdateEventGoal => event.key === "goal";
+
+export const isContextCompactionEvent = (
+  event: OpenHandsEvent,
+): event is ConversationStateUpdateEventContextCompaction =>
+  isConversationStateUpdateEvent(event) && event.key === "context_compaction";
 
 /**
  * Type guard function to check if an event is a conversation error event

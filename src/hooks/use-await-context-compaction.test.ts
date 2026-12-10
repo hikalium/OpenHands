@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import useMetricsStore from "#/stores/metrics-store";
 import { useEventStore } from "#/stores/use-event-store";
 import type { OpenHandsEvent } from "#/types/agent-server/core";
+import type { ContextCompactionStatus } from "#/types/agent-server/core/events/conversation-state-event";
 import {
   buildContextCompactionResult,
   useAwaitContextCompaction,
@@ -16,6 +17,17 @@ function condensationEvent(id: string): OpenHandsEvent {
     kind: "Condensation",
     forgotten_event_ids: ["a", "b"],
   } as OpenHandsEvent;
+}
+
+function progressEvent(value: ContextCompactionStatus): OpenHandsEvent {
+  return {
+    id: `compaction-${value.status}`,
+    timestamp: new Date().toISOString(),
+    source: "environment",
+    kind: "ConversationStateUpdateEvent",
+    key: "context_compaction",
+    value,
+  };
 }
 
 describe("buildContextCompactionResult", () => {
@@ -183,5 +195,42 @@ describe("useAwaitContextCompaction", () => {
       savedToken: 6_000,
       outcome: "compacted",
     });
+  });
+
+  it("uses measured prompt counts even if old metrics never fall", () => {
+    const onComplete = vi.fn();
+    renderHook(() =>
+      useAwaitContextCompaction({ beforeToken: 10_000, onComplete }),
+    );
+    act(() => {
+      useEventStore.getState().addEvent(progressEvent({ status: "started" }));
+      useEventStore.getState().addEvent(condensationEvent("finished"));
+      useEventStore.getState().addEvent(
+        progressEvent({
+          status: "completed",
+          before_tokens: 8_400,
+          after_tokens: 3_000,
+        }),
+      );
+    });
+    expect(onComplete).toHaveBeenCalledExactlyOnceWith({
+      beforeToken: 8_400,
+      afterToken: 3_000,
+      savedToken: 5_400,
+      outcome: "compacted",
+    });
+  });
+
+  it("reports a failed attempt without waiting for a timeout", () => {
+    const onComplete = vi.fn();
+    renderHook(() =>
+      useAwaitContextCompaction({ beforeToken: 10_000, onComplete }),
+    );
+    act(() => {
+      useEventStore.getState().addEvent(progressEvent({ status: "failed" }));
+    });
+    expect(onComplete).toHaveBeenCalledExactlyOnceWith(
+      buildContextCompactionResult(10_000, 10_000, "failed"),
+    );
   });
 });

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import useMetricsStore from "#/stores/metrics-store";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { useConversationMetrics } from "#/hooks/query/use-conversation-metrics";
+import { preferNewerContextUsage } from "#/utils/conversation-metrics";
 
 export interface ContextWindowUsage {
   perTurnToken: number;
@@ -30,6 +31,12 @@ function toContextWindowUsage(
 
 export function useContextWindowUsage(): ContextWindowUsage | null {
   const storeUsage = useMetricsStore((state) => state.usage);
+  const storeRevision = useMetricsStore(
+    (state) => state.context_usage_revision,
+  );
+  const storeConversationId = useMetricsStore(
+    (state) => state.sourceConversationId,
+  );
   const { data: conversation } = useActiveConversation();
 
   const { data: conversationMetrics } = useConversationMetrics(
@@ -40,7 +47,14 @@ export function useContextWindowUsage(): ContextWindowUsage | null {
   );
 
   return useMemo(() => {
-    const fromStore = toContextWindowUsage(storeUsage);
+    const matchesConversation = storeConversationId === conversation?.id;
+    const fromStore = toContextWindowUsage(
+      preferNewerContextUsage(
+        matchesConversation ? storeUsage : null,
+        matchesConversation ? storeRevision : undefined,
+        conversationMetrics,
+      ),
+    );
     if (fromStore) {
       return fromStore;
     }
@@ -48,5 +62,11 @@ export function useContextWindowUsage(): ContextWindowUsage | null {
     return toContextWindowUsage(
       conversationMetrics?.accumulated_token_usage ?? null,
     );
-  }, [storeUsage, conversationMetrics]);
+  }, [
+    storeUsage,
+    storeRevision,
+    storeConversationId,
+    conversationMetrics,
+    conversation?.id,
+  ]);
 }

@@ -1,6 +1,7 @@
 import { BaseEvent } from "../base/event";
 import { ExecutionStatus } from "../base/common";
 import type { ConversationErrorEvent } from "@openhands/typescript-client";
+import type { ContextUsage } from "#/api/conversation-service/agent-server-conversation-service.types";
 
 export type { ConversationErrorEvent };
 
@@ -51,6 +52,8 @@ export type UsageToMetrics = Record<string, LLMMetrics>;
  */
 export interface ConversationStats {
   usage_to_metrics: UsageToMetrics;
+  context_usage?: ContextUsage | null;
+  context_usage_revision?: number;
 }
 
 /**
@@ -111,12 +114,18 @@ interface ConversationStateUpdateEventBase extends BaseEvent {
    * Unique key for this state update event.
    * Can be "full_state" for full state snapshots or field names for partial updates.
    */
-  key: "full_state" | "execution_status" | "stats" | "goal"; // Extend with other keys as needed
+  key:
+    "full_state" | "execution_status" | "stats" | "goal" | "context_compaction";
 
   /**
    * Conversation state updates
    */
-  value: ConversationState | ExecutionStatus | ConversationStats | GoalStatus;
+  value:
+    | ConversationState
+    | ExecutionStatus
+    | ConversationStats
+    | GoalStatus
+    | ContextCompactionStatus;
 }
 
 // Narrowed interfaces for full state update event
@@ -143,12 +152,26 @@ export interface ConversationStateUpdateEventGoal extends ConversationStateUpdat
   value: GoalStatus;
 }
 
+export type ContextCompactionStatus =
+  | { status: "started" | "failed" }
+  | {
+      status: "completed";
+      before_tokens: number | null;
+      after_tokens: number | null;
+    };
+
+export interface ConversationStateUpdateEventContextCompaction extends ConversationStateUpdateEventBase {
+  key: "context_compaction";
+  value: ContextCompactionStatus;
+}
+
 // Conversation state update event - contains conversation state updates
 export type ConversationStateUpdateEvent =
   | ConversationStateUpdateEventFullState
   | ConversationStateUpdateEventAgentStatus
   | ConversationStateUpdateEventStats
-  | ConversationStateUpdateEventGoal;
+  | ConversationStateUpdateEventGoal
+  | ConversationStateUpdateEventContextCompaction;
 
 // Server error event - contains error information
 export interface ServerErrorEvent extends BaseEvent {
