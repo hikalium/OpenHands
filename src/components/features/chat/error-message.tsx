@@ -6,6 +6,7 @@ import i18n from "#/i18n";
 import { MarkdownRenderer } from "../markdown/markdown-renderer";
 import { useEventExpansionKey } from "./row-expansion-context";
 import { usePersistentExpansion } from "#/stores/message-expansion-store";
+import { useExpandedTranscript } from "./transcript-expansion-context";
 
 interface ErrorMessageProps {
   errorId?: string;
@@ -14,6 +15,7 @@ interface ErrorMessageProps {
 
 export function ErrorMessage({ errorId, defaultMessage }: ErrorMessageProps) {
   const { t } = useTranslation("openhands");
+  const expandOutput = useExpandedTranscript();
   const expansionKey = useEventExpansionKey("error-details");
   const [showDetails, toggleDetails] = usePersistentExpansion(
     expansionKey,
@@ -29,20 +31,24 @@ export function ErrorMessage({ errorId, defaultMessage }: ErrorMessageProps) {
     <div className="flex flex-col gap-2 my-2 py-2 text-sm w-full">
       <div className="font-bold text-danger">
         {t(errorKey)}
-        <button
-          type="button"
-          onClick={() => toggleDetails()}
-          className="cursor-pointer text-left"
-        >
-          {showDetails ? (
-            <ArrowUp className="h-4 w-4 ml-2 inline fill-danger" />
-          ) : (
-            <ArrowDown className="h-4 w-4 ml-2 inline fill-danger" />
-          )}
-        </button>
+        {!expandOutput && (
+          <button
+            type="button"
+            onClick={() => toggleDetails()}
+            className="cursor-pointer text-left"
+          >
+            {showDetails ? (
+              <ArrowUp className="h-4 w-4 ml-2 inline fill-danger" />
+            ) : (
+              <ArrowDown className="h-4 w-4 ml-2 inline fill-danger" />
+            )}
+          </button>
+        )}
       </div>
 
-      {showDetails && <MarkdownRenderer>{defaultMessage}</MarkdownRenderer>}
+      {(expandOutput || showDetails) && (
+        <MarkdownRenderer>{defaultMessage}</MarkdownRenderer>
+      )}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { useSettings } from "#/hooks/query/use-settings";
 import { I18nKey } from "#/i18n/declaration";
 import { useEventExpansionKey } from "#/components/features/chat/row-expansion-context";
 import { usePersistentExpansion } from "#/stores/message-expansion-store";
+import { useExpandedTranscript } from "#/components/features/chat/transcript-expansion-context";
 import type {
   CriticResult,
   CriticFeature,
@@ -178,6 +179,7 @@ export function CriticResultDisplay({
 }: CriticResultDisplayProps) {
   const { t } = useTranslation();
   const { data: settings } = useSettings();
+  const expandOutput = useExpandedTranscript();
   const expansionKey = useEventExpansionKey("critic-details");
   const [expanded, toggleExpanded] = usePersistentExpansion(
     expansionKey,
@@ -216,7 +218,7 @@ export function CriticResultDisplay({
         </span>
         <span className="text-text-tertiary text-xs">({percentage}%)</span>
 
-        {hasDetails && (
+        {hasDetails && !expandOutput && (
           <button
             type="button"
             onClick={() => toggleExpanded()}
@@ -236,7 +238,7 @@ export function CriticResultDisplay({
         )}
       </div>
 
-      {expanded && hasDetails && (
+      {(expandOutput || expanded) && hasDetails && (
         <FeaturesBreakdown categorized={categorized!} />
       )}
 

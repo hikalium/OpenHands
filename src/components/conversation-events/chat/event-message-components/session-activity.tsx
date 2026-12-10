@@ -4,6 +4,7 @@ import { useSessionActivityStore } from "#/stores/session-activity-store";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 import { DisclosureCaret } from "#/components/shared/disclosure-caret";
+import { useExpandedTranscript } from "#/components/features/chat/transcript-expansion-context";
 import type { SessionActivity } from "#/stores/session-activity-store";
 import type { AppConversationStartTaskStatus } from "#/api/conversation-service/agent-server-conversation-service.types";
 
@@ -69,6 +70,7 @@ export function SessionActivityDetails({
   const { t } = useTranslation("openhands");
   const { conversationId } = useOptionalConversationId();
   const { key } = useSessionActivities(conversationId);
+  const expandOutput = useExpandedTranscript();
   const open = session.detailsOpen ?? false;
   const setOpen = (value: boolean) =>
     useSessionActivityStore.getState().setDetailsOpen(key, session.id, value);
@@ -93,16 +95,22 @@ export function SessionActivityDetails({
     <div className="py-2" data-testid="session-activity-details">
       {nested ? (
         <>
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-            className="flex items-center gap-2 text-muted"
-          >
-            <span>{t(sessionActivityTitle(session))}</span>
-            <DisclosureCaret open={open} />
-          </button>
-          {open && <div className="mt-2">{details}</div>}
+          {expandOutput ? (
+            <span className="text-muted">
+              {t(sessionActivityTitle(session))}
+            </span>
+          ) : (
+            <button
+              type="button"
+              aria-expanded={open}
+              onClick={() => setOpen(!open)}
+              className="flex items-center gap-2 text-muted"
+            >
+              <span>{t(sessionActivityTitle(session))}</span>
+              <DisclosureCaret open={open} />
+            </button>
+          )}
+          {(expandOutput || open) && <div className="mt-2">{details}</div>}
         </>
       ) : (
         details

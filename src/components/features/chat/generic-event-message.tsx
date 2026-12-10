@@ -14,6 +14,7 @@ import {
   useStepDisclosure,
 } from "#/components/conversation-events/chat/step-disclosure-context";
 import { useRowExpansionKey } from "#/components/features/chat/row-expansion-context";
+import { useExpandedTranscript } from "./transcript-expansion-context";
 
 interface GenericEventMessageProps {
   title: React.ReactNode;
@@ -57,12 +58,15 @@ export function GenericEventMessage({
       title === t(I18nKey.ACTION_MESSAGE$THINK),
     persistedDisclosureKey,
   );
+  const expandOutput = useExpandedTranscript();
+  const canToggle = !!details && !expandOutput;
   const disclosure = React.useContext(StepDisclosureContext);
   const detailsOnly = disclosure?.detailsOnly;
   React.useEffect(() => {
     // Keep revealed output open when another tool restores individual rows.
-    if (detailsOnly && disclosure.open !== true) disclosure.setOpen(true);
-  }, [detailsOnly, disclosure]);
+    if (!expandOutput && detailsOnly && disclosure.open !== true)
+      disclosure.setOpen(true);
+  }, [detailsOnly, disclosure, expandOutput]);
   const [hasFocusWithin, setHasFocusWithin] = React.useState(false);
   const timestampLabel = formatEventTimestamp(timestamp, i18n?.language);
   const {
@@ -71,7 +75,7 @@ export function GenericEventMessage({
     hide: endHover,
   } = useTimestampHover();
 
-  const chevron = details ? (
+  const chevron = canToggle ? (
     <button
       type="button"
       onClick={(event) => {
@@ -96,7 +100,7 @@ export function GenericEventMessage({
   // Clicking the title text toggles too; the caret stays the keyboard control.
   // Links or buttons inside the title, and text selection, keep their own behavior.
   const handleTitleClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (!details) return;
+    if (!canToggle) return;
     if ((event.target as HTMLElement).closest("a, button, input")) return;
     if (window.getSelection()?.type === "Range") return;
     endHover();
@@ -106,8 +110,8 @@ export function GenericEventMessage({
   const titleContent = (
     <div
       data-testid="generic-event-message-title"
-      className={cn("flex min-w-0 items-center", details && "cursor-pointer")}
-      onClick={handleTitleClick}
+      className={cn("flex min-w-0 items-center", canToggle && "cursor-pointer")}
+      onClick={canToggle ? handleTitleClick : undefined}
       onMouseEnter={startHover}
       onMouseLeave={endHover}
       onFocusCapture={() => setHasFocusWithin(true)}
@@ -160,7 +164,7 @@ export function GenericEventMessage({
       )}
     >
       {!detailsOnly && titleRow}
-      {(detailsOnly || showDetails) && (
+      {(detailsOnly || showDetails || (expandOutput && !!details)) && (
         <div
           className={cn(
             "flex flex-col gap-1.5",

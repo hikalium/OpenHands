@@ -10,6 +10,7 @@ import { formatModelNameForDisplay } from "#/utils/format-model-name";
 import { GenericEventMessage } from "./generic-event-message";
 import { useRowExpansionKey } from "#/components/features/chat/row-expansion-context";
 import { usePersistentExpansion } from "#/stores/message-expansion-store";
+import { useExpandedTranscript } from "./transcript-expansion-context";
 
 interface ProfileRowProps {
   profile: ProfileInfo;
@@ -18,6 +19,8 @@ interface ProfileRowProps {
 }
 
 function ProfileRow({ profile, entryId }: ProfileRowProps) {
+  const expandOutput = useExpandedTranscript();
+  const Header = expandOutput ? "div" : "button";
   // Persisted by row + entry + profile name so a remounted row restores which
   // profile cards the user had opened, and two /model listings anchored to the
   // same event keep their expansion state to themselves.
@@ -31,21 +34,25 @@ function ProfileRow({ profile, entryId }: ProfileRowProps) {
 
   return (
     <div className="border border-border rounded-md overflow-hidden">
-      <button
-        type="button"
-        onClick={() => toggleExpanded()}
-        aria-expanded={expanded}
-        aria-label={`Toggle details for ${profile.name}`}
-        className="w-full py-1.5 px-2 text-left flex items-center gap-2 hover:bg-interactive-hover-low transition-colors cursor-pointer"
+      <Header
+        {...(!expandOutput && {
+          type: "button" as const,
+          onClick: toggleExpanded,
+          "aria-expanded": expanded,
+          "aria-label": `Toggle details for ${profile.name}`,
+        })}
+        className={`w-full py-1.5 px-2 text-left flex items-center gap-2${expandOutput ? "" : " hover:bg-interactive-hover-low transition-colors cursor-pointer"}`}
       >
-        <span className="text-text-tertiary">
-          {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        </span>
+        {!expandOutput && (
+          <span className="text-text-tertiary">
+            {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          </span>
+        )}
         <span className="font-normal text-contrast text-sm">
           {profile.name}
         </span>
-      </button>
-      {expanded && (
+      </Header>
+      {(expandOutput || expanded) && (
         <>
           <hr className="border-border" />
           <div className="px-3 py-2 text-xs text-text-tertiary font-mono whitespace-pre-wrap">

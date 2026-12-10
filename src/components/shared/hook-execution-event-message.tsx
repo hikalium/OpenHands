@@ -6,6 +6,7 @@ import { GenericEventMessage } from "#/components/features/chat/generic-event-me
 import { useStandaloneEventRowClass } from "#/components/features/chat/is-in-event-group-context";
 import { cn } from "#/utils/utils";
 import { I18nKey } from "#/i18n/declaration";
+import { useExpandedTranscript } from "#/components/features/chat/transcript-expansion-context";
 
 interface HookExecutionEventMessageProps {
   event: OpenHandsEvent;
@@ -36,6 +37,13 @@ export function HookExecutionEventMessage({
 }: HookExecutionEventMessageProps) {
   const { t } = useTranslation("openhands");
   const standaloneRowClass = useStandaloneEventRowClass();
+  const expandOutput = useExpandedTranscript();
+  const outputClassName = cn(
+    "text-xs bg-surface p-2 rounded mt-1 overflow-x-auto",
+    expandOutput
+      ? "whitespace-pre-wrap wrap-anywhere"
+      : "max-h-40 overflow-y-auto",
+  );
 
   if (!isHookExecutionEvent(event)) {
     return null;
@@ -74,7 +82,9 @@ export function HookExecutionEventMessage({
       <div>
         <span className="text-text-subtle">{t(I18nKey.HOOK$COMMAND)}:</span>{" "}
         <code className="text-xs bg-surface px-1 py-0.5 rounded">
-          {formatHookCommand(event.hook_command)}
+          {expandOutput
+            ? event.hook_command
+            : formatHookCommand(event.hook_command)}
         </code>
       </div>
 
@@ -111,16 +121,14 @@ export function HookExecutionEventMessage({
       {event.stdout && (
         <div>
           <span className="text-text-subtle">{t(I18nKey.HOOK$OUTPUT)}:</span>
-          <pre className="text-xs bg-surface p-2 rounded mt-1 overflow-x-auto max-h-40 overflow-y-auto">
-            {event.stdout}
-          </pre>
+          <pre className={outputClassName}>{event.stdout}</pre>
         </div>
       )}
 
       {event.stderr && (
         <div>
           <span className="text-text-subtle">{t(I18nKey.HOOK$STDERR)}:</span>
-          <pre className="text-xs bg-surface p-2 rounded mt-1 overflow-x-auto max-h-40 overflow-y-auto text-feedback-warning">
+          <pre className={cn(outputClassName, "text-feedback-warning")}>
             {event.stderr}
           </pre>
         </div>

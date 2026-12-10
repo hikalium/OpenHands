@@ -123,7 +123,7 @@ describe("useScrollToBottom", () => {
     });
   });
   describe("following changes to transcript layout", () => {
-    const contentRef = { current: document.createElement("div") };
+    const content = document.createElement("div");
     let resize: () => void;
     let observe: ReturnType<typeof vi.fn>;
     let disconnect: ReturnType<typeof vi.fn>;
@@ -150,8 +150,8 @@ describe("useScrollToBottom", () => {
     });
 
     it("follows text growing in an existing row and viewport changes, without a render", () => {
-      const { unmount } = renderHook(() => useScrollToBottom(ref, contentRef));
-      expect(observe).toHaveBeenCalledWith(contentRef.current);
+      const { unmount } = renderHook(() => useScrollToBottom(ref, content));
+      expect(observe).toHaveBeenCalledWith(content);
       expect(observe).toHaveBeenCalledWith(ref.current);
 
       mock.state.scrollHeight = 1100;
@@ -166,12 +166,24 @@ describe("useScrollToBottom", () => {
       expect(disconnect).toHaveBeenCalledOnce();
     });
 
+    it("follows streamed DOM writes before the next resize notification", async () => {
+      renderHook(() => useScrollToBottom(ref, content));
+
+      await act(async () => {
+        mock.state.scrollHeight = 1250;
+        content.append(document.createTextNode("streamed output"));
+      });
+
+      expect(mock.state.scrollTop).toBe(750);
+    });
+
     it("stops before the scroll event arrives and resumes on return to the bottom", () => {
-      const { result } = renderHook(() => useScrollToBottom(ref, contentRef));
+      const { result } = renderHook(() => useScrollToBottom(ref, content));
       resize();
 
       mock.state.scrollTop = 300;
       mock.state.scrollHeight = 1100;
+      expect(result.current.isFollowingBottom()).toBe(false);
       resize();
       expect(mock.state.scrollTop).toBe(300);
       expect(result.current.hitBottom).toBe(false);
@@ -182,13 +194,14 @@ describe("useScrollToBottom", () => {
 
       mock.state.scrollTop = 700;
       act(() => result.current.onChatBodyScroll(mock.element));
+      expect(result.current.isFollowingBottom()).toBe(true);
       mock.state.scrollHeight = 1300;
       resize();
       expect(mock.state.scrollTop).toBe(800);
     });
 
     it("stays pinned when the browser clamps a shorter transcript", () => {
-      renderHook(() => useScrollToBottom(ref, contentRef));
+      renderHook(() => useScrollToBottom(ref, content));
       resize();
 
       mock.state.scrollHeight = 950;
@@ -208,7 +221,7 @@ describe("useScrollToBottom", () => {
           return 1;
         },
       );
-      const { result } = renderHook(() => useScrollToBottom(ref, contentRef));
+      const { result } = renderHook(() => useScrollToBottom(ref, content));
       resize();
       result.current.scrollDomToBottomIfFollowing();
 

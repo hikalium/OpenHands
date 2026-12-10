@@ -8,6 +8,7 @@ import {
   CHAT_COMPOSER_CLASS_NAME,
 } from "./chat-layout";
 import { TaskStartupProgress } from "./task-startup-progress";
+import { TranscriptExpansionContext } from "./transcript-expansion-context";
 import React from "react";
 import { AppearancePortal } from "#/components/shared/appearance-portal";
 import { useNavigate } from "react-router";
@@ -153,7 +154,8 @@ export function ChatInterface({
   );
   const { t } = useTranslation("openhands");
   const scrollRef = React.useRef<HTMLDivElement>(null);
-  const scrollContentRef = React.useRef<HTMLDivElement>(null);
+  const [scrollContent, setScrollContent] =
+    React.useState<HTMLDivElement | null>(null);
   useClampDragSelection(scrollRef);
   // The message list virtualizes against this element, so it needs the DOM
   // node itself (a ref owned here would never re-render `Messages` once
@@ -172,12 +174,13 @@ export function ChatInterface({
   const {
     scrollDomToBottom,
     scrollDomToBottomIfFollowing,
+    isFollowingBottom,
     onChatBodyScroll,
     hitBottom,
     autoScroll,
     setAutoScroll,
     setHitBottom,
-  } = useScrollToBottom(scrollRef, scrollContentRef);
+  } = useScrollToBottom(scrollRef, scrollContent);
   const {
     mutate: newConversationCommand,
     isPending: isNewConversationPending,
@@ -837,82 +840,90 @@ export function ChatInterface({
             className={cn(
               CHAT_SCROLL_CLASS_NAME,
               CHAT_SCROLL_BOTTOM_PADDING_CLASS_NAME,
+              autoScroll && "transcript-scroll-follow",
             )}
           >
             <div
-              ref={scrollContentRef}
+              ref={setScrollContent}
               className="flex shrink-0 flex-col gap-2"
             >
-              {isChatLoading && isReturningToConversation && (
-                <ChatMessagesSkeleton />
-              )}
+              <TranscriptExpansionContext.Provider value>
+                {isChatLoading && isReturningToConversation && (
+                  <ChatMessagesSkeleton />
+                )}
 
-              {isChatLoading && !isReturningToConversation && (
-                <div
-                  className="flex justify-center"
-                  data-testid="loading-spinner"
-                >
-                  <LoadingSpinner size="small" />
-                </div>
-              )}
+                {isChatLoading && !isReturningToConversation && (
+                  <div
+                    className="flex justify-center"
+                    data-testid="loading-spinner"
+                  >
+                    <LoadingSpinner size="small" />
+                  </div>
+                )}
 
-              {isLoadingOlderEvents && (
-                <div
-                  className="flex items-center justify-center gap-2 py-3 text-sm text-text-tertiary"
-                  data-testid="loading-older-events"
-                >
-                  <LoadingSpinner size="small" />
-                  <span>
-                    {t(I18nKey.CHAT_INTERFACE$FETCHING_OLDER_MESSAGES)}
-                  </span>
-                </div>
-              )}
+                {isLoadingOlderEvents && (
+                  <div
+                    className="flex items-center justify-center gap-2 py-3 text-sm text-text-tertiary"
+                    data-testid="loading-older-events"
+                  >
+                    <LoadingSpinner size="small" />
+                    <span>
+                      {t(I18nKey.CHAT_INTERFACE$FETCHING_OLDER_MESSAGES)}
+                    </span>
+                  </div>
+                )}
 
-              {/*
-               * Render whenever there's anything to display. Previously this
-               * was gated on `conversationUserEventsExist`, but with the lazy
-               * "50 most recent" REST fetch the initial window may not include
-               * any `source: "user"` events (long agent runs between user
-               * turns). That left the chat blank, leaving the user nothing to
-               * scroll — which is why "scroll up to load older" appeared
-               * broken. The empty-state ChatSuggestions block above still
-               * keeps its own gate (`!userEventsExist && !hasSubstantiveAgentActions`)
-               * so brand-new conversations show suggestions, not an empty chat.
-               */}
-              {/* /model entries created before any event is rendered are
+                {/*
+                 * Render whenever there's anything to display. Previously this
+                 * was gated on `conversationUserEventsExist`, but with the lazy
+                 * "50 most recent" REST fetch the initial window may not include
+                 * any `source: "user"` events (long agent runs between user
+                 * turns). That left the chat blank, leaving the user nothing to
+                 * scroll — which is why "scroll up to load older" appeared
+                 * broken. The empty-state ChatSuggestions block above still
+                 * keeps its own gate (`!userEventsExist && !hasSubstantiveAgentActions`)
+                 * so brand-new conversations show suggestions, not an empty chat.
+                 */}
+                {/* /model entries created before any event is rendered are
               anchored to `null` and live above the message list. */}
-              <ModelMessages
-                conversationId={conversationId}
-                anchorEventId={null}
-              />
-
-              {!isTask && showConversationMessages && (
-                <Messages
-                  ref={messagesRef}
-                  hasOlderEvents={hasMoreOlderEvents}
-                  messages={renderableEvents}
-                  allEvents={allConversationEvents}
-                  pendingMessages={pendingUserMessages}
-                  pendingSessionId={isSessionStarting ? session?.id : undefined}
-                  scrollParent={scrollElement}
+                <ModelMessages
+                  conversationId={conversationId}
+                  anchorEventId={null}
                 />
-              )}
-              {isTask && (
-                <>
-                  {pendingUserMessages}
-                  <TaskStartupProgress />
-                </>
-              )}
 
-              {/* Goal-loop status sits at the end of the message flow — above the
+                {!isTask && showConversationMessages && (
+                  <Messages
+                    ref={messagesRef}
+                    hasOlderEvents={hasMoreOlderEvents}
+                    messages={renderableEvents}
+                    allEvents={allConversationEvents}
+                    pendingMessages={pendingUserMessages}
+                    pendingSessionId={
+                      isSessionStarting ? session?.id : undefined
+                    }
+                    scrollParent={scrollElement}
+                    isFollowingBottom={isFollowingBottom}
+                  />
+                )}
+                {isTask && (
+                  <>
+                    {pendingUserMessages}
+                    <TaskStartupProgress />
+                  </>
+                )}
+
+                {/* Goal-loop status sits at the end of the message flow — above the
               composer and its typing indicator — so progress stays in view. */}
-              <GoalStatusBanner conversationId={conversationId} />
+                <GoalStatusBanner conversationId={conversationId} />
+              </TranscriptExpansionContext.Provider>
             </div>
           </div>
 
           <div className={CHAT_COMPOSER_CLASS_NAME}>
             <SkillInstallRestartBanner conversationId={conversationId} />
-            <BtwMessages conversationId={conversationId} />
+            <TranscriptExpansionContext.Provider value>
+              <BtwMessages conversationId={conversationId} />
+            </TranscriptExpansionContext.Provider>
             {recoveryAgentState === AgentState.RUNNING &&
               !errorMessage &&
               !isArchivedConversation &&

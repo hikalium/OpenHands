@@ -84,6 +84,8 @@ interface MessagesProps {
    * the full plain list, so a long conversation never pays for a full render.
    */
   scrollParent?: HTMLDivElement | null;
+  /** Whether a previously buffered correction may still pin the reader. */
+  isFollowingBottom?: () => boolean;
   /**
    * Imperative handle for the caller that owns the "load older" restore (the
    * chat interface). It re-pins the reader from a row anchor after a prepend;
@@ -211,6 +213,7 @@ export const Messages: React.FC<MessagesProps> = React.memo(
     pendingSessionId,
     readOnly = false,
     scrollParent,
+    isFollowingBottom,
     ref,
   }) => {
     const { conversationId } = useOptionalConversationId();
@@ -1042,6 +1045,10 @@ export const Messages: React.FC<MessagesProps> = React.memo(
       const buffer = scrollCorrectionBufferRef.current;
       const pending = buffer.peek();
       if (!pending) return;
+      if (pending.pinned && isFollowingBottom?.() === false) {
+        buffer.clear();
+        return;
+      }
       const element = scrollParent as HTMLElement | null;
       if (!element) return;
       const consumed = applyBufferedScrollCorrection(element, pending);
@@ -1312,6 +1319,7 @@ export const Messages: React.FC<MessagesProps> = React.memo(
     prevProps.messages.length === nextProps.messages.length &&
     prevProps.allEvents.length === nextProps.allEvents.length &&
     prevProps.scrollParent === nextProps.scrollParent &&
+    prevProps.isFollowingBottom === nextProps.isFollowingBottom &&
     getLastEventId(prevProps.messages) === getLastEventId(nextProps.messages) &&
     getLastEventId(prevProps.allEvents) ===
       getLastEventId(nextProps.allEvents) &&

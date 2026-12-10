@@ -28,6 +28,7 @@ import { getEventContent } from "../event-content-helpers/get-event-content";
 import { IsInEventGroupContext } from "../../../features/chat/is-in-event-group-context";
 import { PathInteractiveContext } from "../../../features/chat/path-component";
 import { buildActionById } from "../event-thought-helpers";
+import { useExpandedTranscript } from "#/components/features/chat/transcript-expansion-context";
 
 interface EventGroupProps {
   /** The events represented by this group. Used to compute the summary. */
@@ -82,6 +83,8 @@ export function EventGroup({
   children,
 }: EventGroupProps) {
   const { t, i18n } = useTranslation("openhands");
+  const expandOutput = useExpandedTranscript();
+  const Header = expandOutput ? "div" : "button";
   const [localExpanded, setLocalExpanded] = React.useState<boolean>();
   const contentId = React.useId();
   const buttonId = `${contentId}-toggle`;
@@ -164,7 +167,8 @@ export function EventGroup({
     thinkingTitle = false;
     summary = t(sessionActivityLiveTitle(session));
   }
-  const expanded = open ?? localExpanded ?? (thinkingTitle || hasReasoning);
+  const expanded =
+    expandOutput || (open ?? localExpanded ?? (thinkingTitle || hasReasoning));
   const toggleExpanded = () =>
     onOpenChange ? onOpenChange(!expanded) : setLocalExpanded(!expanded);
   const timestampLabel = formatEventTimestamp(
@@ -200,22 +204,26 @@ export function EventGroup({
         placement="top"
         isDisabled={!timestampLabel}
       >
-        <button
+        <Header
           id={buttonId}
-          type="button"
-          onClick={toggleExpanded}
-          aria-controls={contentId}
-          aria-expanded={expanded}
-          aria-label={
-            expanded
-              ? t(I18nKey.EVENT_GROUP$COLLAPSE)
-              : t(I18nKey.EVENT_GROUP$EXPAND)
+          {...(!expandOutput && {
+            type: "button" as const,
+            onClick: toggleExpanded,
+            "aria-controls": contentId,
+            "aria-expanded": expanded,
+            "aria-label": t(
+              expanded
+                ? I18nKey.EVENT_GROUP$COLLAPSE
+                : I18nKey.EVENT_GROUP$EXPAND,
+            ),
+          })}
+          data-testid={
+            expandOutput ? "event-group-title" : "event-group-toggle"
           }
-          data-testid="event-group-toggle"
-          className="flex max-w-full items-center gap-2 text-left text-muted cursor-pointer"
+          className={`flex max-w-full items-center gap-2 text-left text-muted${expandOutput ? "" : " cursor-pointer"}`}
         >
           <span className="truncate">{summary}</span>
-          <DisclosureCaret open={expanded} />
+          {!expandOutput && <DisclosureCaret open={expanded} />}
           {singleResult === "timeout" && (
             <SuccessIndicator status={singleResult} />
           )}
@@ -233,7 +241,7 @@ export function EventGroup({
               className="h-3.5 w-3.5 flex-shrink-0 animate-spin text-muted motion-reduce:animate-none"
             />
           )}
-        </button>
+        </Header>
       </StyledTooltip>
 
       {expanded && (

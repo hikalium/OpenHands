@@ -7,6 +7,7 @@ import { SkillReadyItem } from "../event-content-helpers/create-skill-ready-even
 import { SkillItemExpanded } from "./skill-item-expanded";
 import { useEventExpansionKey } from "#/components/features/chat/row-expansion-context";
 import { usePersistentExpansion } from "#/stores/message-expansion-store";
+import { useExpandedTranscript } from "#/components/features/chat/transcript-expansion-context";
 
 interface SkillReadyContentListProps {
   items: SkillReadyItem[];
@@ -25,6 +26,8 @@ interface SkillReadyContentListProps {
  * opened.
  */
 function SkillReadyItemRow({ item }: { item: SkillReadyItem }) {
+  const expandOutput = useExpandedTranscript();
+  const Header = expandOutput ? "div" : "button";
   const expansionKey = useEventExpansionKey(`skill-${item.name}`);
   const [isExpanded, toggleExpanded] = usePersistentExpansion(
     expansionKey,
@@ -33,20 +36,29 @@ function SkillReadyItemRow({ item }: { item: SkillReadyItem }) {
 
   return (
     <div className="border border-border-subtle rounded-md overflow-hidden">
-      <button
-        type="button"
-        onClick={() => toggleExpanded()}
-        className="w-full py-1.5 px-2 text-left flex items-center gap-2 hover:bg-tertiary transition-colors cursor-pointer"
+      <Header
+        {...(!expandOutput && {
+          type: "button" as const,
+          onClick: toggleExpanded,
+          "aria-expanded": isExpanded,
+        })}
+        className={`w-full py-1.5 px-2 text-left flex items-center gap-2${expandOutput ? "" : " hover:bg-tertiary transition-colors cursor-pointer"}`}
       >
-        <Typography.Text className="text-text-tertiary">
-          {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        </Typography.Text>
+        {!expandOutput && (
+          <Typography.Text className="text-text-tertiary">
+            {isExpanded ? (
+              <ChevronDown size={14} />
+            ) : (
+              <ChevronRight size={14} />
+            )}
+          </Typography.Text>
+        )}
         <Typography.Text className="font-normal text-foreground text-sm">
           {item.name}
         </Typography.Text>
-      </button>
+      </Header>
 
-      {isExpanded && item.content && (
+      {(expandOutput || isExpanded) && item.content && (
         <>
           <hr className="border-border-subtle" />
           <SkillItemExpanded content={item.content} />

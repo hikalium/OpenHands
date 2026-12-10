@@ -8,6 +8,7 @@ import { I18nKey } from "#/i18n/declaration";
 import { getSyntaxHighlighterTheme } from "#/themes/syntax-highlighter-themes";
 import { useEventExpansionKey } from "#/components/features/chat/row-expansion-context";
 import { usePersistentExpansion } from "#/stores/message-expansion-store";
+import { useExpandedTranscript } from "../../transcript-expansion-context";
 
 interface CodeBlockProps {
   code: string;
@@ -31,9 +32,8 @@ interface CodeBlockProps {
 
 /**
  * Syntax-highlighted code block with an optional hover copy button. Long
- * content is truncated to the same limit the markdown path uses, optionally
- * with an inline expand control. The copy button always yields the full,
- * untruncated text.
+ * content in the transcript is shown in full. Outside it, long previews
+ * may use an inline expand control. The copy button always yields the full text.
  */
 export function CodeBlock({
   code,
@@ -46,45 +46,59 @@ export function CodeBlock({
 }: CodeBlockProps) {
   const { t } = useTranslation("openhands");
   const colorTheme = useColorTheme();
+  const expandOutput = useExpandedTranscript();
   const key = useEventExpansionKey(expansionKey);
   const [isExpanded, toggleExpanded] = usePersistentExpansion(key, false);
   const isTruncated = code.length > MAX_CONTENT_LENGTH;
   const display =
-    isTruncated && !(expandable && isExpanded)
+    isTruncated && !expandOutput && !(expandable && isExpanded)
       ? `${code.slice(0, MAX_CONTENT_LENGTH)}…`
       : code;
-  const text = display.trim() || placeholder || "";
+  const text = display.trim()
+    ? expandOutput
+      ? display
+      : display.trim()
+    : placeholder || "";
   const canCopy = copy && code.trim().length > 0;
   const toggleLabel = isExpanded
     ? t(I18nKey.BUTTON$COLLAPSE)
     : t(I18nKey.BUTTON$EXPAND);
 
-  const block = (
-    <SyntaxHighlighter
-      className="rounded-lg text-xs"
-      style={getSyntaxHighlighterTheme(colorTheme)}
-      language={language}
-      PreTag="div"
-      wrapLongLines={wrapLongLines}
-      customStyle={{
-        margin: 0,
-        padding: "0.5rem 0.75rem",
-        // The theme sets 13px inline; match the 12px step text instead.
-        fontSize: "0.75rem",
-        lineHeight: "1.125rem",
-        ...(wrapLongLines ? { whiteSpace: "pre-wrap" } : {}),
-      }}
-      codeTagProps={{
-        style: {
-          fontSize: "inherit",
-          lineHeight: "inherit",
+  // Long output is rendered as one text node to avoid paying the Prism token
+  // and DOM costs for every line of a large log.
+  const block =
+    expandOutput && isTruncated ? (
+      <pre
+        className={`m-0 rounded-lg bg-surface px-3 py-2 font-mono text-xs leading-4.5 text-contrast${wrapLongLines ? " whitespace-pre-wrap wrap-anywhere" : " overflow-x-auto"}`}
+      >
+        {text}
+      </pre>
+    ) : (
+      <SyntaxHighlighter
+        className="rounded-lg text-xs"
+        style={getSyntaxHighlighterTheme(colorTheme)}
+        language={language}
+        PreTag="div"
+        wrapLongLines={wrapLongLines}
+        customStyle={{
+          margin: 0,
+          padding: "0.5rem 0.75rem",
+          // The theme sets 13px inline; match the 12px step text instead.
+          fontSize: "0.75rem",
+          lineHeight: "1.125rem",
           ...(wrapLongLines ? { whiteSpace: "pre-wrap" } : {}),
-        },
-      }}
-    >
-      {text}
-    </SyntaxHighlighter>
-  );
+        }}
+        codeTagProps={{
+          style: {
+            fontSize: "inherit",
+            lineHeight: "inherit",
+            ...(wrapLongLines ? { whiteSpace: "pre-wrap" } : {}),
+          },
+        }}
+      >
+        {text}
+      </SyntaxHighlighter>
+    );
 
   return (
     <div className="flex flex-col gap-1">
@@ -93,7 +107,7 @@ export function CodeBlock({
       ) : (
         block
       )}
-      {expandable && isTruncated && (
+      {expandable && isTruncated && !expandOutput && (
         <button
           type="button"
           onClick={() => toggleExpanded()}

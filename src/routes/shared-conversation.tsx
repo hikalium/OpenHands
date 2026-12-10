@@ -7,6 +7,7 @@ import { useSharedConversationEvents } from "#/hooks/query/use-shared-conversati
 import { useCloudOrgMember } from "#/hooks/query/use-cloud-org-member";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { Messages } from "#/components/conversation-events/chat/messages";
+import { TranscriptExpansionContext } from "#/components/features/chat/transcript-expansion-context";
 import { shouldRenderEvent } from "#/components/conversation-events/chat/event-content-helpers/should-render-event";
 import { LoadingSpinner } from "#/components/shared/loading-spinner";
 import { handleEventForUI } from "#/utils/handle-event-for-ui";
@@ -150,11 +151,13 @@ export default function SharedConversation() {
       >
         <div className="max-w-4xl mx-auto p-4 pb-8 border border-border-subtle rounded">
           {renderableEvents.length > 0 ? (
-            <Messages
-              messages={renderableEvents}
-              allEvents={conversationEvents}
-              readOnly
-            />
+            <TranscriptExpansionContext.Provider value>
+              <Messages
+                messages={renderableEvents}
+                allEvents={conversationEvents}
+                readOnly
+              />
+            </TranscriptExpansionContext.Provider>
           ) : (
             <div className="flex items-center justify-center h-full">
               <div className="text-center text-muted py-8">

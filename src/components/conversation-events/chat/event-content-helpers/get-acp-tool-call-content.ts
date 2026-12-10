@@ -157,12 +157,13 @@ const diffLines = (text: string | null, prefix: string): string[] =>
 
 const formatDiffBlock = (
   block: Extract<ACPDisplayBlock, { type: "diff" }>,
+  format: (text: string) => string,
 ): string => {
   const body = [
     ...diffLines(block.oldText, "- "),
     ...diffLines(block.newText, "+ "),
   ].join("\n");
-  return `${markdownInlineCode(block.path)}\n${markdownFence(truncate(body), "diff")}`;
+  return `${markdownInlineCode(block.path)}\n${markdownFence(format(body), "diff")}`;
 };
 
 /**
@@ -182,7 +183,11 @@ const formatDiffBlock = (
  * command line; for others we fall back to a pretty-printed JSON dump of
  * the input, unless a diff already shows what the call changed.
  */
-export const getACPToolCallContent = (event: ACPToolCallEvent): string => {
+export const getACPToolCallContent = (
+  event: ACPToolCallEvent,
+  fullOutput = false,
+): string => {
+  const format = fullOutput ? (text: string) => text : truncate;
   const toolKind = event.tool_kind;
   const rawInput = event.raw_input;
   const rawOutput = event.raw_output;
@@ -216,19 +221,19 @@ export const getACPToolCallContent = (event: ACPToolCallEvent): string => {
     }
   }
 
-  sections.push(...diffBlocks.map(formatDiffBlock));
+  sections.push(...diffBlocks.map((block) => formatDiffBlock(block, format)));
 
   const outputLabel = isError ? "**Error:**" : "Output:";
   if (textBlocks.length > 0) {
     const outputs = textBlocks.map((block) =>
-      markdownFence(truncate(block.text), block.language),
+      markdownFence(format(block.text), block.language),
     );
     sections.push(`${outputLabel}\n${outputs.join("\n\n")}`);
   } else {
     // Output block — matches the bash observation layout exactly. A diff
     // already shows what the call did, so raw_output is skipped alongside
     // one — except on failure, where it may be the only place the error lives.
-    const outputStr = truncate(stringifyPayload(rawOutput).trim());
+    const outputStr = format(stringifyPayload(rawOutput).trim());
     if (diffBlocks.length === 0) {
       const outputBody =
         outputStr || i18n.t(I18nKey.OBSERVATION$COMMAND_NO_OUTPUT);
