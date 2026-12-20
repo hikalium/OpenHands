@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { DisclosureCaret } from "#/components/shared/disclosure-caret";
 import { useRowExpansionKey } from "#/components/features/chat/row-expansion-context";
 import { usePersistentExpansion } from "#/stores/message-expansion-store";
+import { useExpandedTranscript } from "#/components/features/chat/transcript-expansion-context";
 import { I18nKey } from "#/i18n/declaration";
 import { MarkdownRenderer } from "../../../features/markdown/markdown-renderer";
 
@@ -21,6 +22,7 @@ export function CollapsibleThinking({
   expansionId = "reasoning",
 }: CollapsibleThinkingProps) {
   const { t } = useTranslation("openhands");
+  const expandOutput = useExpandedTranscript();
   const expansionKey = useRowExpansionKey(expansionId);
   const [expanded, toggleExpanded] = usePersistentExpansion(expansionKey, true);
 
@@ -33,23 +35,29 @@ export function CollapsibleThinking({
       className="my-1 w-full py-1 text-sm"
       data-testid="collapsible-thinking"
     >
-      <button
-        type="button"
-        onClick={toggleExpanded}
-        aria-expanded={expanded}
-        aria-label={
-          expanded ? t(I18nKey.THINKING$COLLAPSE) : t(I18nKey.THINKING$EXPAND)
-        }
-        data-testid="collapsible-thinking-toggle"
-        className="w-full flex items-center gap-2 text-left cursor-pointer"
-      >
+      {expandOutput ? (
         <span className="font-normal text-muted">
           {t(I18nKey.THINKING$TITLE)}
         </span>
-        <DisclosureCaret open={expanded} />
-      </button>
+      ) : (
+        <button
+          type="button"
+          onClick={toggleExpanded}
+          aria-expanded={expanded}
+          aria-label={
+            expanded ? t(I18nKey.THINKING$COLLAPSE) : t(I18nKey.THINKING$EXPAND)
+          }
+          data-testid="collapsible-thinking-toggle"
+          className="w-full flex items-center gap-2 text-left cursor-pointer"
+        >
+          <span className="font-normal text-muted">
+            {t(I18nKey.THINKING$TITLE)}
+          </span>
+          <DisclosureCaret open={expanded} />
+        </button>
+      )}
 
-      {expanded && (
+      {(expandOutput || expanded) && (
         <div className="mt-1.5 pl-6" data-testid="collapsible-thinking-content">
           <MarkdownRenderer>{content}</MarkdownRenderer>
         </div>

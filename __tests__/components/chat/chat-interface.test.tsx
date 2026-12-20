@@ -1283,8 +1283,11 @@ describe("ChatInterface - Status Indicator", () => {
     renderChatInterfaceWithRouter();
 
     expect(screen.queryByTestId("live-activity-chip")).not.toBeInTheDocument();
-    const live = screen.getByTestId("event-group-toggle");
+    const live = screen.getByTestId("event-group-title");
     expect(live).toHaveTextContent("ACTION_MESSAGE$RUN");
+    expect(screen.getByTestId("event-group-content")).toHaveTextContent(
+      "git status",
+    );
     expect(live.querySelector('[data-testid="spinner-icon"]')).not.toBeNull();
   });
 
@@ -2072,7 +2075,7 @@ describe("ChatInterface - session connection handoff", () => {
       </MemoryRouter>,
     );
     expect(screen.queryByTestId("chat-suggestions")).not.toBeInTheDocument();
-    expect(screen.getByTestId("event-group-toggle")).toBeVisible();
+    expect(screen.getByTestId("event-group-title")).toBeVisible();
   });
 
   it("shows empty-chat suggestions once a started session is connected with no history", () => {
@@ -2103,7 +2106,7 @@ describe("ChatInterface - session connection handoff", () => {
       </MemoryRouter>,
     );
     expect(screen.getByTestId("chat-suggestions")).toBeInTheDocument();
-    expect(screen.getByTestId("event-group-toggle")).toBeVisible();
+    expect(screen.getByTestId("event-group-title")).toBeVisible();
   });
 
   it("keeps empty-chat suggestions hidden while a started session is still pending", () => {
@@ -2200,7 +2203,7 @@ describe("ChatInterface - session connection handoff", () => {
         </QueryClientProvider>
       );
       const page = renderWithProviders(view());
-      const header = screen.getByTestId("event-group-toggle");
+      const header = screen.getByTestId("event-group-title");
       expect(
         screen.queryByTestId("chat-message-sending"),
       ).not.toBeInTheDocument();
@@ -2215,8 +2218,7 @@ describe("ChatInterface - session connection handoff", () => {
         screen.getByTestId("user-message").compareDocumentPosition(header) &
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
-      fireEvent.click(header);
-      expect(header).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByTestId("event-group-content")).toBeVisible();
 
       socket.connectionState = socket.mainConnectionState = "OPEN";
       socket.isHistoryReady = true;
@@ -2253,8 +2255,8 @@ describe("ChatInterface - session connection handoff", () => {
           eventIds: new Set([...history, echo].map((e) => e.id)),
         });
       });
-      expect(screen.getByTestId("event-group-toggle")).toBe(header);
-      expect(header).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByTestId("event-group-title")).toBe(header);
+      expect(screen.getByTestId("event-group-content")).toBeVisible();
       expect(header).toHaveTextContent(I18nKey.ACTION_MESSAGE$THINK);
       expect(screen.getAllByTestId("user-message")).toHaveLength(1);
       expect(

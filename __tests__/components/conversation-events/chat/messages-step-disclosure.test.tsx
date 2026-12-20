@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Messages } from "#/components/conversation-events/chat/messages";
+import { TranscriptExpansionContext } from "#/components/features/chat/transcript-expansion-context";
+import { MarkdownRenderer } from "#/components/features/markdown/markdown-renderer";
 import { AgentState } from "#/types/agent-state";
 import {
   ACPToolCallEvent,
@@ -93,6 +95,47 @@ const observation = (
 // observation, the full history keeps both.
 const renderChat = (ui: OpenHandsEvent[], all: OpenHandsEvent[]) =>
   renderWithProviders(<Messages messages={ui} allEvents={all} />);
+
+it("shows all steps and the end of long command output without expanding anything", () => {
+  const first = action("first", "printf FIRST");
+  const second = action("second", "printf SECOND");
+  const firstResult = observation(first);
+  firstResult.observation.content = [
+    { type: "text", text: `${"test output\n".repeat(200)}FIRST_OUTPUT_END` },
+  ];
+  const secondResult = observation(second);
+  const rows = [firstResult, secondResult];
+  renderWithProviders(
+    <TranscriptExpansionContext.Provider value>
+      <Messages
+        messages={rows}
+        allEvents={[first, firstResult, second, secondResult]}
+      />
+    </TranscriptExpansionContext.Provider>,
+  );
+
+  const group = screen.getByTestId("event-group");
+  expect(within(group).getByText(/FIRST_OUTPUT_END/)).toBeVisible();
+  expect(group).toHaveTextContent("output of printf SECOND");
+  expect(
+    within(group).queryByTestId("event-group-toggle"),
+  ).not.toBeInTheDocument();
+  expect(
+    within(group).queryByRole("button", { name: /expand|collapse/i }),
+  ).not.toBeInTheDocument();
+});
+
+it("shows agent-authored disclosures as static output in the transcript", () => {
+  const markdown =
+    "<details><summary>Notes</summary>Previously hidden output</details>";
+  const { container } = renderWithProviders(
+    <TranscriptExpansionContext.Provider value>
+      <MarkdownRenderer>{markdown}</MarkdownRenderer>
+    </TranscriptExpansionContext.Provider>,
+  );
+  expect(screen.getByText("Previously hidden output")).toBeVisible();
+  expect(container.querySelector("details, summary")).toBeNull();
+});
 
 const openSteps = () =>
   screen.queryAllByRole("button", { name: "BUTTON$COLLAPSE" });

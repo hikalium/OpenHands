@@ -283,7 +283,7 @@ describe("getEventContent detail routing", () => {
     expect(result.details).toBe("ACP details");
     expect(mocks.getACPToolCallTitleKey).toHaveBeenCalledWith(event);
     expect(mocks.stripRedundantTitlePrefix).toHaveBeenCalledWith(event);
-    expect(mocks.getACPToolCallContent).toHaveBeenCalledWith(event);
+    expect(mocks.getACPToolCallContent).toHaveBeenCalledWith(event, false);
   });
 });
 

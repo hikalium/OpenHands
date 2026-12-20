@@ -315,6 +315,7 @@ const getCanvasUIClientObservationContent = (
 export const getEventContent = (
   event: OpenHandsEvent | SkillReadyEvent,
   correspondingAction?: ActionEvent,
+  fullOutput = false,
 ) => {
   let title: React.ReactNode = "";
   let details: string | React.ReactNode = "";
@@ -374,7 +375,7 @@ export const getEventContent = (
       // as ``"Reading Read /path"``). See ``stripRedundantTitlePrefix``.
       title: stripRedundantTitlePrefix(event),
     });
-    details = getACPToolCallContent(event);
+    details = getACPToolCallContent(event, fullOutput);
   } else if (
     // Lenient fallback for action-like events that fail the strict isActionEvent() guard
     // (e.g., missing tool_name or tool_call_id). Extract a title from the action kind

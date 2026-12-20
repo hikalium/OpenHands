@@ -55,6 +55,7 @@ describe("combineUsageMetrics", () => {
         {
           cost,
           max_budget_per_task: null,
+          usage_breakdown: null,
           context_usage_revision: revision,
           usage: {
             prompt_tokens: 40_000 + cost,

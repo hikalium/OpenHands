@@ -23,6 +23,7 @@ import { remarkGithubAlerts } from "./remark-github-alerts";
 import { advanceStableMarkdownBoundary } from "#/utils/split-stable-markdown";
 import { RevealClock, rehypeFadeInWords } from "./rehype-fade-in-words";
 import { rehypeHeadingIds } from "./rehype-heading-ids";
+import { useExpandedTranscript } from "../chat/transcript-expansion-context";
 
 // Build a sanitize schema that extends rehype-sanitize's defaults with a
 // few markdown-friendly additions. The defaults strip `<script>`, event
@@ -107,6 +108,14 @@ function textOf(node: ElementContent): string {
 }
 
 const MarkdownDetails: Components["details"] = ({ node, open, ...props }) => {
+  const expandOutput = useExpandedTranscript();
+  if (expandOutput) {
+    return (
+      <div id={props.id} className={props.className}>
+        {props.children}
+      </div>
+    );
+  }
   const summary = node?.children.find(
     (child) => child.type === "element" && child.tagName === "summary",
   );
@@ -117,6 +126,17 @@ const MarkdownDetails: Components["details"] = ({ node, open, ...props }) => {
         open || (summary && /^thinking[.…]*$/i.test(textOf(summary).trim()))
       }
     />
+  );
+};
+
+const MarkdownSummary: Components["summary"] = ({ node: _node, ...props }) => {
+  const expandOutput = useExpandedTranscript();
+  return expandOutput ? (
+    <div id={props.id} className={props.className}>
+      {props.children}
+    </div>
+  ) : (
+    <summary {...props} />
   );
 };
 
@@ -300,6 +320,7 @@ function MarkdownRendererComponent({
       blockquote,
       details: MarkdownDetails,
       a: inPageLinks ? inPageLink : includeStandard ? standardLink : plainLink,
+      summary: MarkdownSummary,
       ...(includeStandard && {
         p: paragraph,
       }),

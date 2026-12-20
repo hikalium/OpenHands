@@ -30,6 +30,7 @@ import SkillsIcon from "#/icons/skills.svg?react";
 import { isMarkdownFileEditorEvent } from "#/components/features/chat/tool-visualizers/primitives/markdown-file-preview";
 import { CollapsibleThinking, StepThinking } from "./collapsible-thinking";
 import { MarkdownRenderer } from "../../../features/markdown/markdown-renderer";
+import { useExpandedTranscript } from "#/components/features/chat/transcript-expansion-context";
 
 interface GenericEventMessageWrapperProps {
   event: OpenHandsEvent | SkillReadyEvent;
@@ -78,7 +79,12 @@ export function GenericEventMessageWrapper({
 }: GenericEventMessageWrapperProps) {
   const { t } = useTranslation("openhands");
   const standaloneRowClass = useStandaloneEventRowClass();
-  const { title, details } = getEventContent(event, correspondingAction);
+  const fullOutput = useExpandedTranscript();
+  const { title, details } = getEventContent(
+    event,
+    correspondingAction,
+    fullOutput,
+  );
 
   // TaskTrackerObservation has its own rendering
   if (
