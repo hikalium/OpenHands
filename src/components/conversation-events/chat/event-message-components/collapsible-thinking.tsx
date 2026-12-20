@@ -14,8 +14,7 @@ interface CollapsibleThinkingProps {
 
 /**
  * Renders agent thinking or extended reasoning content inside a collapsible
- * section.  Collapsed by default so the chat stays compact — especially
- * useful when the thinking language differs from the conversation language.
+ * section. Show reasoning immediately; the reader can collapse it.
  */
 export function CollapsibleThinking({
   content,
@@ -25,7 +24,7 @@ export function CollapsibleThinking({
   const expansionKey = useRowExpansionKey(expansionId);
   const [expanded, toggleExpanded] = usePersistentExpansion(
     expansionKey,
-    false,
+    true,
   );
 
   if (!content.trim()) {

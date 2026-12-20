@@ -135,8 +135,10 @@ export function GenericEventMessageWrapper({
   // Markdown file-editor cards carry a clipped preview; expand them by
   // default so the artifact is visible without an extra chevron click.
   const initiallyExpanded =
-    !isSkillReadyEvent(event) &&
-    isMarkdownFileEditorEvent(event, correspondingAction);
+    !!reasoning.trim() ||
+    (!isSkillReadyEvent(event) &&
+      ((isObservationEvent(event) && event.observation.kind === "ThinkObservation") ||
+        isMarkdownFileEditorEvent(event, correspondingAction)));
 
   return (
     <GenericEventMessage
