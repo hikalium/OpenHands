@@ -137,7 +137,8 @@ export function GenericEventMessageWrapper({
   const initiallyExpanded =
     !!reasoning.trim() ||
     (!isSkillReadyEvent(event) &&
-      ((isObservationEvent(event) && event.observation.kind === "ThinkObservation") ||
+      ((isObservationEvent(event) &&
+        event.observation.kind === "ThinkObservation") ||
         isMarkdownFileEditorEvent(event, correspondingAction)));
 
   return (

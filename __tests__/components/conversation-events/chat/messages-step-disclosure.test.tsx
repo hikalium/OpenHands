@@ -168,6 +168,8 @@ describe("Messages: opened steps and groups survive live updates", () => {
     const done = [observation(a1), observation(a2)];
     const { rerender } = renderChat(done, [a1, a2, ...done]);
 
+    // The live Thinking group starts open. Close and explicitly reopen it.
+    await user.click(screen.getByTestId("event-group-toggle"));
     await user.click(screen.getByTestId("event-group-toggle"));
     rerender(
       <Messages messages={[...done, a3]} allEvents={[a1, a2, ...done, a3]} />,
@@ -193,7 +195,10 @@ describe("Messages: opened steps and groups survive live updates", () => {
     const done = [observation(a1), observation(a2)];
     const { rerender } = renderChat(done, [a1, a2, ...done]);
 
-    await user.click(screen.getByTestId("event-group-toggle"));
+    expect(screen.getByTestId("event-group-toggle")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     await user.click(
       screen.getAllByRole("button", { name: "BUTTON$EXPAND" })[0],
     );
@@ -214,8 +219,7 @@ describe("Messages: reasoning in a finished conversation", () => {
     agent.state = AgentState.FINISHED;
   });
 
-  it("reveals a reply's reasoning with one click on its Thinking group", async () => {
-    const user = userEvent.setup();
+  it("reveals a reply's reasoning on first render", async () => {
     const reply: MessageEvent = {
       id: "reply",
       timestamp: new Date().toISOString(),
@@ -230,7 +234,10 @@ describe("Messages: reasoning in a finished conversation", () => {
     };
     renderChat([reply], [reply]);
 
-    await user.click(screen.getByTestId("event-group-toggle"));
+    expect(screen.getByTestId("event-group-toggle")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
 
     expect(screen.getByText("Checking the tests passed")).toBeInTheDocument();
     expect(
@@ -239,7 +246,6 @@ describe("Messages: reasoning in a finished conversation", () => {
   });
 
   it("keeps an action's reasoning in its step's group, below its message", async () => {
-    const user = userEvent.setup();
     const a1 = {
       ...action("a1", "pwd"),
       thought: [{ type: "text" as const, text: "Now the directory." }],
@@ -247,10 +253,15 @@ describe("Messages: reasoning in a finished conversation", () => {
     };
     renderChat([observation(a1)], [a1, observation(a1)]);
 
-    await user.click(screen.getByTestId("event-group-toggle"));
+    expect(screen.getByTestId("event-group-toggle")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
 
     const group = screen.getByTestId("event-group-content");
-    await user.click(within(group).getByTestId("collapsible-thinking-toggle"));
+    expect(
+      within(group).getByTestId("collapsible-thinking-toggle"),
+    ).toHaveAttribute("aria-expanded", "true");
     expect(
       within(group).getByText("Need the working directory"),
     ).toBeInTheDocument();
@@ -526,7 +537,7 @@ it("keeps the command collapsed alongside reasoning, while retaining its descrip
   renderChat([done], [a1, done]);
   const heading = screen.getByTestId("event-group-toggle");
   expect(heading).toHaveTextContent("Inspecting the workspace");
-  await userEvent.click(heading);
+  expect(heading).toHaveAttribute("aria-expanded", "true");
   expect(screen.getByTestId("collapsible-thinking")).toBeVisible();
   expect(document.body.textContent).not.toContain("output of ls");
   await userEvent.click(
@@ -639,7 +650,9 @@ describe("Messages: reasoning group identity", () => {
     await userEvent
       .setup()
       .click(screen.getAllByTestId("event-group-toggle")[0]);
-    expect(screen.getAllByTestId("event-group-content")).toHaveLength(1);
+    expect(screen.getAllByTestId("event-group-content")).toHaveLength(
+      actions.length - 1,
+    );
 
     const message = createUserMessageEvent("new-prompt");
     rerender(<Messages messages={[message]} allEvents={[message]} />);

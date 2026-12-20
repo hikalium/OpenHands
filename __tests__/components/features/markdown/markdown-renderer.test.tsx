@@ -20,6 +20,19 @@ vi.mock("#/hooks/query/use-experimental-features", async (importOriginal) => ({
 }));
 
 describe("MarkdownRenderer", () => {
+  it("opens a Thinking disclosure in Markdown while preserving ordinary disclosures", () => {
+    const { container } = render(
+      <MarkdownRenderer>
+        {
+          "<details><summary><b>Thinking</b></summary>Steps</details>\n\n<details><summary>Notes</summary>Text</details>"
+        }
+      </MarkdownRenderer>,
+    );
+    const [thinking, notes] = container.querySelectorAll("details");
+    expect(thinking.open).toBe(true);
+    expect(notes.open).toBe(false);
+  });
+
   it("renders GFM tables (a GFM-only feature)", () => {
     const md = [
       "| Col A | Col B |",

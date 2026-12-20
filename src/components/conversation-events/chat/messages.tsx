@@ -540,14 +540,18 @@ export const Messages: React.FC<MessagesProps> = React.memo(
       // that step stays visible.
       const containsThinking =
         !!item.reasoning?.length ||
-        item.events.some((event) =>
-          (isActionEvent(event) && event.action.kind === "ThinkAction") ||
-          (isObservationEvent(event) && event.observation.kind === "ThinkObservation")
+        item.events.some(
+          (event) =>
+            (isActionEvent(event) && event.action.kind === "ThinkAction") ||
+            (isObservationEvent(event) &&
+              event.observation.kind === "ThinkObservation"),
         );
       const groupOpen =
         openRows.get(`group:${groupKey}`) ??
-        (item.session?.open || containsThinking ||
-          item.events.some((event) => openRows.get(getStepKey(event))));
+        (item.session?.open ||
+          containsThinking ||
+          item.events.some((event) => openRows.get(getStepKey(event))) ||
+          undefined);
       const Reasoning =
         item.events.length === 0 && !item.session
           ? ThinkingContent

@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
+import type { ElementContent } from "hast";
 import type { Schema } from "hast-util-sanitize";
 import type { PluggableList } from "unified";
 import { code } from "./code";
@@ -98,6 +99,25 @@ export const MARKDOWN_SANITIZE_SCHEMA: Schema = {
     // `withConversationMentions`; browsers do not navigate to it.
     href: ["http", "https", "mailto", "tel", "conversation"],
   },
+};
+
+function textOf(node: ElementContent): string {
+  if (node.type === "text") return node.value;
+  return node.type === "element" ? node.children.map(textOf).join("") : "";
+}
+
+const MarkdownDetails: Components["details"] = ({ node, open, ...props }) => {
+  const summary = node?.children.find(
+    (child) => child.type === "element" && child.tagName === "summary",
+  );
+  return (
+    <details
+      {...props}
+      open={
+        open || (summary && /^thinking[.…]*$/i.test(textOf(summary).trim()))
+      }
+    />
+  );
 };
 
 interface MarkdownRendererProps {
@@ -278,6 +298,7 @@ function MarkdownRendererComponent({
       th,
       td,
       blockquote,
+      details: MarkdownDetails,
       a: inPageLinks ? inPageLink : includeStandard ? standardLink : plainLink,
       ...(includeStandard && {
         p: paragraph,

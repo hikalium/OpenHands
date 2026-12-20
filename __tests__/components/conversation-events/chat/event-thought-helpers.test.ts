@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { splitInlineThink } from "#/components/conversation-events/chat/event-thought-helpers";
+import {
+  getReasoningContent,
+  splitInlineThink,
+} from "#/components/conversation-events/chat/event-thought-helpers";
 
 describe("splitInlineThink", () => {
   it("returns content unchanged when there is no <think> block", () => {
@@ -83,4 +86,17 @@ describe("splitInlineThink", () => {
       message: content,
     });
   });
+});
+
+it("displays all distinct plaintext fields supplied by a reasoning model", () => {
+  expect(
+    getReasoningContent({
+      reasoning_content: "chat",
+      thinking_blocks: [{ type: "redacted_thinking", data: "hidden" }],
+      responses_reasoning_item: {
+        summary: ["summary"],
+        content: ["summary", "body"],
+      },
+    }),
+  ).toBe("chat\n\nsummary\n\nbody");
 });

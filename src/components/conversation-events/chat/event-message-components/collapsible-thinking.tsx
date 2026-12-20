@@ -22,10 +22,7 @@ export function CollapsibleThinking({
 }: CollapsibleThinkingProps) {
   const { t } = useTranslation("openhands");
   const expansionKey = useRowExpansionKey(expansionId);
-  const [expanded, toggleExpanded] = usePersistentExpansion(
-    expansionKey,
-    true,
-  );
+  const [expanded, toggleExpanded] = usePersistentExpansion(expansionKey, true);
 
   if (!content.trim()) {
     return null;

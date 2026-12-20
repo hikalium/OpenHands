@@ -82,10 +82,7 @@ export function EventGroup({
   children,
 }: EventGroupProps) {
   const { t, i18n } = useTranslation("openhands");
-  const [localExpanded, setLocalExpanded] = React.useState(false);
-  const expanded = open ?? localExpanded;
-  const toggleExpanded = () =>
-    onOpenChange ? onOpenChange(!expanded) : setLocalExpanded(!expanded);
+  const [localExpanded, setLocalExpanded] = React.useState<boolean>();
   const contentId = React.useId();
   const buttonId = `${contentId}-toggle`;
   const lookupSource = allEvents ?? events;
@@ -114,6 +111,10 @@ export function EventGroup({
     })
     .join(t(I18nKey.EVENT_GROUP$SUMMARY_SEPARATOR));
 
+  const isThinkingLabel = (label: React.ReactNode) =>
+    label === t(I18nKey.THINKING$TITLE) ||
+    label === t(I18nKey.ACTION_MESSAGE$THINK);
+  let thinkingTitle = !summary && !session;
   summary ||= t(
     session ? sessionActivityTitle(session) : I18nKey.THINKING$TITLE,
   );
@@ -125,9 +126,11 @@ export function EventGroup({
         ? singleTool.action_id
         : undefined;
     const action = actionId ? resolvedActions.get(actionId) : undefined;
+    const title = getEventContent(singleTool, action).title;
+    thinkingTitle = isThinkingLabel(title);
     summary = (
       <PathInteractiveContext.Provider value={false}>
-        {getEventContent(singleTool, action).title}
+        {title}
       </PathInteractiveContext.Provider>
     );
   }
@@ -144,17 +147,26 @@ export function EventGroup({
         (isACPToolCallEvent(event) &&
           (event.status === "pending" || event.status === "in_progress")),
     );
+    const title = running
+      ? getEventContent(running).title
+      : t(I18nKey.ACTION_MESSAGE$THINK);
+    thinkingTitle = !running || isThinkingLabel(title);
     summary = running ? (
       <PathInteractiveContext.Provider value={false}>
-        {getEventContent(running).title}
+        {title}
       </PathInteractiveContext.Provider>
     ) : (
       t(I18nKey.ACTION_MESSAGE$THINK)
     );
   }
 
-  if (session && session.phase !== "complete")
+  if (session && session.phase !== "complete") {
+    thinkingTitle = false;
     summary = t(sessionActivityLiveTitle(session));
+  }
+  const expanded = open ?? localExpanded ?? (thinkingTitle || hasReasoning);
+  const toggleExpanded = () =>
+    onOpenChange ? onOpenChange(!expanded) : setLocalExpanded(!expanded);
   const timestampLabel = formatEventTimestamp(
     singleTool?.timestamp,
     i18n?.language,

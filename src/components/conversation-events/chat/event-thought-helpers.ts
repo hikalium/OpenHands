@@ -28,28 +28,25 @@ export const getActionThoughtText = (action: ActionEvent): string =>
     .map((t) => t.text)
     .join("\n");
 
-/**
- * Extracts extended thinking / reasoning content from an `ActionEvent`.
- *
- * Prefers `reasoning_content` (a plain string produced by many reasoning
- * models). Falls back to the text from `thinking_blocks` (Anthropic
- * extended thinking). Returns an empty string when neither is available.
- */
+/** Collect displayable reasoning from all supported SDK event representations. */
 export const getReasoningContent = (
-  action: Partial<Pick<ActionEvent, "reasoning_content" | "thinking_blocks">>,
+  action: Partial<
+    Pick<
+      ActionEvent,
+      "reasoning_content" | "thinking_blocks" | "responses_reasoning_item"
+    >
+  >,
 ): string => {
-  if (action.reasoning_content) {
-    return action.reasoning_content;
-  }
-
-  if (action.thinking_blocks?.length) {
-    return action.thinking_blocks
-      .filter((b): b is ThinkingBlock => b.type === "thinking")
-      .map((b) => b.thinking)
-      .join("\n\n");
-  }
-
-  return "";
+  const item = action.responses_reasoning_item;
+  const parts = [
+    action.reasoning_content,
+    ...(action.thinking_blocks ?? [])
+      .filter((block): block is ThinkingBlock => block.type === "thinking")
+      .map((block) => block.thinking),
+    ...(item?.summary ?? []),
+    ...(item?.content ?? []),
+  ];
+  return [...new Set(parts.filter((part) => part?.trim()))].join("\n\n");
 };
 
 export const hasNonEmptyThought = (action: ActionEvent): boolean =>

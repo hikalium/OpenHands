@@ -23,7 +23,11 @@ import {
 } from "#/types/agent-server/type-guards";
 import { handleEventForUI } from "#/utils/handle-event-for-ui";
 import { markdownFence } from "#/utils/markdown-fence";
-import { shouldRenderEvent } from "#/components/conversation-events/chat/event-content-helpers/should-render-event";
+import {
+  isMessageEditResult,
+  isReactionResult,
+  shouldRenderEvent,
+} from "#/components/conversation-events/chat/event-content-helpers/should-render-event";
 import { parseMessageFromEvent } from "#/components/conversation-events/chat/event-content-helpers/parse-message-from-event";
 import { getActionContent } from "#/components/conversation-events/chat/event-content-helpers/get-action-content";
 import { getObservationContent } from "#/components/conversation-events/chat/event-content-helpers/get-observation-content";
@@ -31,7 +35,6 @@ import {
   getACPToolCallContent,
   stripRedundantTitlePrefix,
 } from "#/components/conversation-events/chat/event-content-helpers/get-acp-tool-call-content";
-import { groupEvents } from "#/components/conversation-events/chat/group-events";
 import {
   getActionThoughtText,
   getReasoningContent,
@@ -296,12 +299,6 @@ const buildTranscriptEntries = (
         !event.observation.is_error) ||
       shouldRenderEvent(event),
   );
-  const renderedItems = groupEvents(
-    renderableEvents,
-    Number.MAX_SAFE_INTEGER,
-    events,
-  );
-
   const addActionNarration = (action: ActionEvent) => {
     if (
       emittedNarrationActionIds.has(action.id) ||
@@ -321,14 +318,7 @@ const buildTranscriptEntries = (
     }
   };
 
-  for (const item of renderedItems) {
-    if (item.kind === "group") continue;
-    if (item.kind === "thought") {
-      addActionNarration(item.action);
-      continue;
-    }
-
-    const { event } = item;
+  for (const event of renderableEvents) {
     try {
       if ("kind" in event && isAskUserAnswerEvent(event)) {
         entries.push({
@@ -347,6 +337,7 @@ const buildTranscriptEntries = (
           ? actionsById.get(event.action_id)
           : undefined;
       if (narrationAction) addActionNarration(narrationAction);
+      if (isReactionResult(event) || isMessageEditResult(event)) continue;
 
       if (isSwitchLLMObservationEvent(event) && !event.observation.is_error) {
         entries.push({
@@ -400,14 +391,16 @@ const buildTranscriptEntries = (
         const parsed = parseMessageFromEvent(event).trim();
         if (event.source === "agent") {
           const { reasoning, message } = splitInlineThink(parsed);
-          [reasoning, message].filter(Boolean).forEach((content) => {
-            entries.push({
-              kind: "message",
-              author: "assistant",
-              content,
-              timestamp: event.timestamp ?? "",
+          [getReasoningContent(event.llm_message), reasoning, message]
+            .filter(Boolean)
+            .forEach((content) => {
+              entries.push({
+                kind: "message",
+                author: "assistant",
+                content,
+                timestamp: event.timestamp ?? "",
+              });
             });
-          });
         } else if (parsed) {
           entries.push({
             kind: "message",
