@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import useMetricsStore, { type MetricsState } from "#/stores/metrics-store";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
+import { preferNewerContextUsage } from "#/utils/conversation-metrics";
 import { useConversationMetrics } from "#/hooks/query/use-conversation-metrics";
 
 /**
@@ -24,6 +25,9 @@ export function useLiveConversationMetrics(enabled: boolean = true): Pick<
   const storeCost = useMetricsStore((state) => state.cost);
   const storeUsage = useMetricsStore((state) => state.usage);
   const storeBreakdown = useMetricsStore((state) => state.usage_breakdown);
+  const storeRevision = useMetricsStore(
+    (state) => state.context_usage_revision,
+  );
   const { data: conversation } = useActiveConversation();
 
   const { data: conversationMetrics, maxBudget } = useConversationMetrics(
@@ -41,7 +45,11 @@ export function useLiveConversationMetrics(enabled: boolean = true): Pick<
       return {
         cost: storeCost,
         maxBudget,
-        usage: storeUsage,
+        usage: preferNewerContextUsage(
+          storeUsage,
+          storeRevision,
+          conversationMetrics,
+        ),
         usage_breakdown: storeBreakdown,
       };
     }
@@ -86,6 +94,7 @@ export function useLiveConversationMetrics(enabled: boolean = true): Pick<
     sourceConversationId,
     storeBreakdown,
     storeCost,
+    storeRevision,
     storeUsage,
   ]);
 }

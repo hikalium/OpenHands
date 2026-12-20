@@ -8,6 +8,7 @@ import {
   isMessageEvent,
   isAgentErrorEvent,
   isConversationStateUpdateEvent,
+  isContextCompactionEvent,
   isGoalConversationStateUpdateEvent,
   isHookExecutionEvent,
   isACPToolCallEvent,
@@ -117,7 +118,10 @@ export const shouldRenderEvent = (event: OpenHandsEvent) => {
     // conversation; the live (active) banner is shown separately by
     // GoalStatusBanner, and all other state updates (and the in-progress goal
     // events) stay hidden.
-    return isGoalConversationStateUpdateEvent(event) && !event.value.active;
+    return (
+      isContextCompactionEvent(event) ||
+      (isGoalConversationStateUpdateEvent(event) && !event.value.active)
+    );
   }
 
   // Render action events (with filtering)

@@ -7,7 +7,7 @@ import type {
 } from "#/api/conversation-service/agent-server-conversation-service.types";
 
 interface UsageMetricsLike {
-  model_name: string;
+  model_name?: string;
   accumulated_cost: number;
   accumulated_token_usage: UsageBreakdownEntry["usage"] | null;
 }
@@ -73,7 +73,22 @@ export function buildUsageBreakdown(
  * Combines metrics from all LLM usage IDs in a conversation's stats
  */
 export function combineUsageMetrics(
-  stats: RuntimeConversationStats | null | undefined,
+  stats:
+    | {
+        context_usage?: RuntimeConversationStats["context_usage"];
+        context_usage_revision?: number;
+        usage_to_metrics: Record<
+          string,
+          Pick<
+            RuntimeConversationStats["usage_to_metrics"][string],
+            | "accumulated_cost"
+            | "max_budget_per_task"
+            | "accumulated_token_usage"
+          > & { model_name?: string }
+        >;
+      }
+    | null
+    | undefined,
 ): MetricsSnapshot {
   if (!stats?.usage_to_metrics) {
     return {
@@ -128,11 +143,27 @@ export function combineUsageMetrics(
     }
   }
 
+  if (stats.context_usage) {
+    // The active prompt can shrink without another model call. Historical
+    // usage ids and auxiliary calls must not override this reading.
+    combinedTokenUsage = {
+      prompt_tokens: 0,
+      completion_tokens: 0,
+      cache_read_tokens: 0,
+      cache_write_tokens: 0,
+      ...combinedTokenUsage,
+      ...stats.context_usage,
+    };
+  }
+
   return {
     accumulated_cost: totalCost,
     max_budget_per_task: maxBudgetPerTask,
     accumulated_token_usage: combinedTokenUsage,
     usage_breakdown: buildUsageBreakdown(stats.usage_to_metrics),
+    ...(stats.context_usage_revision !== undefined && {
+      context_usage_revision: stats.context_usage_revision,
+    }),
   };
 }
 
@@ -140,4 +171,24 @@ export function getCombinedMetrics(
   conversationInfo: RuntimeConversationInfo,
 ): MetricsSnapshot {
   return combineUsageMetrics(conversationInfo.stats);
+}
+
+/** The REST snapshot can be newer than the WS replay after reconnecting. */
+export function preferNewerContextUsage(
+  liveUsage: TokenUsage | null,
+  liveRevision: number | undefined,
+  snapshot: MetricsSnapshot | undefined,
+): TokenUsage | null {
+  const restUsage = snapshot?.accumulated_token_usage;
+  if (
+    !restUsage ||
+    (snapshot.context_usage_revision ?? 0) <= (liveRevision ?? 0)
+  ) {
+    return liveUsage;
+  }
+  return {
+    ...(liveUsage ?? restUsage),
+    per_turn_token: restUsage.per_turn_token,
+    context_window: restUsage.context_window,
+  };
 }

@@ -10,6 +10,7 @@ import {
   useAwaitContextCompaction,
 } from "#/hooks/use-await-context-compaction";
 import { AgentState } from "#/types/agent-state";
+import { isContextCompactionEvent } from "#/types/agent-server/type-guards";
 import useMetricsStore from "#/stores/metrics-store";
 import { useEventStore } from "#/stores/use-event-store";
 import {
@@ -49,7 +50,7 @@ export function useCompactContextAction(perTurnToken: number = 0) {
         });
       }
 
-      if (result.outcome === "timeout") {
+      if (result.outcome === "timeout" || result.outcome === "failed") {
         displayErrorToast(t(I18nKey.CONVERSATION$COMPACT_CONTEXT_FAILED));
         return;
       }
@@ -85,7 +86,8 @@ export function useCompactContextAction(perTurnToken: number = 0) {
     // The condense POST can return only after the server already emitted its
     // Condensation event, so the await baseline must be captured *before* the
     // request fires, not when the post-ack effect starts.
-    baselineEventIdsRef.current = new Set(useEventStore.getState().eventIds);
+    const baseline = new Set(useEventStore.getState().eventIds);
+    baselineEventIdsRef.current = baseline;
 
     condense(
       {
@@ -96,7 +98,22 @@ export function useCompactContextAction(perTurnToken: number = 0) {
       {
         onSuccess: () => {
           setBeforeToken(snapshot);
-          displaySuccessToast(t(I18nKey.CONVERSATION$COMPACT_CONTEXT_STARTED));
+          // New runtimes already put the real start in the chat. Keep the
+          // legacy toast for older runtimes with no progress events.
+          if (
+            !useEventStore
+              .getState()
+              .events.some(
+                (event) =>
+                  isContextCompactionEvent(event) &&
+                  !event.isFromPlanningAgent &&
+                  !baseline.has(event.id),
+              )
+          ) {
+            displaySuccessToast(
+              t(I18nKey.CONVERSATION$COMPACT_CONTEXT_STARTED),
+            );
+          }
         },
         onError: (error) => {
           setBeforeToken(null);

@@ -39,11 +39,17 @@ export interface TokenUsage {
   per_turn_token: number;
 }
 
+export type ContextUsage = Pick<
+  TokenUsage,
+  "context_window" | "per_turn_token"
+>;
+
 export interface MetricsSnapshot {
   accumulated_cost: number | null;
   max_budget_per_task: number | null;
   accumulated_token_usage: TokenUsage | null;
   usage_breakdown?: UsageBreakdownEntry[] | null;
+  context_usage_revision?: number;
 }
 
 // V1 API Types for requests
@@ -371,6 +377,8 @@ export interface GetHooksResponse {
 // Runtime conversation types (from agent server)
 export interface RuntimeConversationStats {
   usage_to_metrics: Record<string, RuntimeMetrics>;
+  context_usage?: ContextUsage | null;
+  context_usage_revision?: number;
 }
 
 /** Cost and tokens of one model, summed over the usage ids that used it. */

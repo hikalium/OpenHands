@@ -19,6 +19,7 @@ import {
   isACPToolCallEvent,
   isStreamingDeltaEvent,
   isConversationStateUpdateEvent,
+  isContextCompactionEvent,
   isGoalConversationStateUpdateEvent,
   isMessageEvent,
 } from "#/types/agent-server/type-guards";
@@ -28,6 +29,7 @@ import { useAgentState, usePlanningAgentState } from "#/hooks/use-agent-state";
 import { AgentState } from "#/types/agent-state";
 import { ChatMessage } from "#/components/features/chat/chat-message";
 import { GoalStatusContent } from "#/components/features/chat/goal-status-content";
+import { CompactionStatusMessage } from "./event-message-components/compaction-status-message";
 import { PlanPreview } from "../../features/chat/plan-preview";
 import { ErrorEventMessage } from "./event-message-components/error-event-message";
 import { UserAssistantEventMessage } from "./event-message-components/user-assistant-event-message";
@@ -188,6 +190,10 @@ function EventMessageComponent({
     config,
     isFromPlanningAgent,
   };
+
+  if (isContextCompactionEvent(event)) {
+    return <CompactionStatusMessage progress={event.value} />;
+  }
 
   // Finished `/goal` loop: render the terminal status inline so it settles into
   // the conversation. should-render-event.ts only lets the terminal goal event
