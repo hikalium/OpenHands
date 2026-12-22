@@ -26,6 +26,8 @@ import { useLlmProfileReasoningEffort } from "#/hooks/use-llm-profile-reasoning-
 import { useModelCatalogWarning } from "#/hooks/use-model-catalog-warning";
 import { useClickOutsideElement } from "#/hooks/use-click-outside-element";
 import { useCloseOnEscape } from "#/hooks/use-close-on-escape";
+import { getActiveBackend } from "#/api/backend-registry/active-store";
+import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import { getLockedCloudHost } from "#/api/agent-server-config";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
@@ -75,8 +77,7 @@ export interface ChatInputAgentModelPickerProps {
  *   Profile / ACP Model with search filter + bounded scroll + pinned Reasoning
  *   Effort row on the right) when agent profiles are available, or a compact
  *   model-only popover otherwise.
- * - In active conversations, the Agent column shows a Locked badge while the
- *   Model and Reasoning Effort controls stay live-switchable.
+ * - Local native profiles can change in the same conversation between runs.
  */
 type AgentModelSection = "agent" | "model" | "effort";
 
@@ -163,7 +164,23 @@ export function ChatInputAgentModelPicker({
   const isPreStart = !conversationId || hasStartedConversation === false;
   const hasAgentProfiles =
     agentProfilesAvailable && profileState.profiles.length > 0;
-  const canSwitchAgentProfile = isPreStart && hasAgentProfiles && !isTaskRoute;
+  const canSwitchInPlace =
+    !isPreStart &&
+    getActiveBackend().backend.kind === "local" &&
+    Boolean(conversation?.launched_agent_profile?.agent_profile_id) &&
+    !modelState.isAcpContext &&
+    profileState.profiles.some(
+      (profile) =>
+        profile.id === profileState.currentProfileId &&
+        profile.agent_kind === "openhands",
+    ) &&
+    Boolean(conversation?.execution_status) &&
+    conversation?.execution_status !== ExecutionStatus.RUNNING &&
+    conversation?.execution_status !==
+      ExecutionStatus.WAITING_FOR_CONFIRMATION &&
+    conversation?.execution_status !== ExecutionStatus.DELETING;
+  const canSwitchAgentProfile =
+    (isPreStart || canSwitchInPlace) && hasAgentProfiles && !isTaskRoute;
 
   const hasLlmSurface =
     pickerKind === "model"
@@ -523,7 +540,9 @@ export function ChatInputAgentModelPicker({
           const isCurrent =
             profile.id != null && profile.id === profileState.currentProfileId;
           const isRowDisabled =
-            profileState.isSwitching || (!canSwitchAgentProfile && !isCurrent);
+            profileState.isSwitching ||
+            (canSwitchInPlace && profile.agent_kind !== "openhands") ||
+            (!canSwitchAgentProfile && !isCurrent);
 
           return (
             <ContextMenuListItem
@@ -537,8 +556,8 @@ export function ChatInputAgentModelPicker({
                   if (isCurrent) closePopover();
                   return;
                 }
-                profileState.selectProfile(profile);
-                if (!hasLlmSurface) closePopover();
+                profileState.selectProfile(profile, canSwitchInPlace);
+                if (!hasLlmSurface || canSwitchInPlace) closePopover();
               }}
               className={cn(
                 "flex items-center gap-2 rounded-lg px-2 py-1.5",
@@ -580,7 +599,7 @@ export function ChatInputAgentModelPicker({
           );
         })}
       </ul>
-      {canSwitchAgentProfile && profileState.isInConversation && (
+      {isPreStart && canSwitchAgentProfile && profileState.isInConversation && (
         <div className="px-2 pt-1">
           <Typography.Text
             size="menuCaption"

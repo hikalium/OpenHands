@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test-utils";
+import AgentProfilesService from "#/api/agent-profiles-service/agent-profiles-service.api";
 import ProfilesService from "#/api/profiles-service/profiles-service.api";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { useModelStore } from "#/stores/model-store";
@@ -538,33 +539,72 @@ describe("ChatInputAgentModelPicker", () => {
     ).toEqual(["Default", "Low", "Medium", "High"]);
   });
 
-  it("locks agent profile switching in an active conversation while keeping LLM switching live", () => {
+  it("switches a paused conversation in place and excludes ACP profiles", async () => {
+    const change = vi
+      .spyOn(AgentProfilesService, "switchAgent")
+      .mockResolvedValue(undefined);
     useActiveConversationMock.mockReturnValue({
       data: {
         id: "conv-1",
+        execution_status: "paused",
         launched_agent_profile: { agent_profile_id: "id-default", revision: 1 },
       },
       isLoading: false,
     });
-
     renderWithProviders(<ChatInputAgentModelPicker hasStartedConversation />, {
       navigation: { conversationId: "conv-1" },
     });
-
     fireEvent.click(screen.getByTestId("chat-input-agent-model-picker"));
-
     expect(
-      screen.getByTestId("agent-profile-locked-badge"),
-    ).toBeInTheDocument();
+      screen.queryByTestId("agent-profile-locked-badge"),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByTestId("chat-input-agent-profile-option-Codex"),
     ).toBeDisabled();
-
     fireEvent.click(
-      screen.getByTestId("chat-input-llm-profile-option-opus-4.7"),
+      screen.getByTestId("chat-input-agent-profile-option-PR Reviewer"),
     );
-    expect(selectLlmProfile).toHaveBeenCalledWith("opus-4.7");
+    await waitFor(() => expect(change).toHaveBeenCalledWith("conv-1", "id-pr"));
+    expect(activateProfileMutate).not.toHaveBeenCalled();
   });
+
+  it.each(["running", "waiting_for_confirmation"])(
+    "locks agent switching during %s while keeping LLM switching live",
+    (executionStatus) => {
+      useActiveConversationMock.mockReturnValue({
+        data: {
+          id: "conv-1",
+          execution_status: executionStatus,
+          launched_agent_profile: {
+            agent_profile_id: "id-default",
+            revision: 1,
+          },
+        },
+        isLoading: false,
+      });
+
+      renderWithProviders(
+        <ChatInputAgentModelPicker hasStartedConversation />,
+        {
+          navigation: { conversationId: "conv-1" },
+        },
+      );
+
+      fireEvent.click(screen.getByTestId("chat-input-agent-model-picker"));
+
+      expect(
+        screen.getByTestId("agent-profile-locked-badge"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByTestId("chat-input-agent-profile-option-Codex"),
+      ).toBeDisabled();
+
+      fireEvent.click(
+        screen.getByTestId("chat-input-llm-profile-option-opus-4.7"),
+      );
+      expect(selectLlmProfile).toHaveBeenCalledWith("opus-4.7");
+    },
+  );
 
   it("falls back gracefully to a single-column model picker when agent profiles are unavailable", () => {
     useAgentProfileAvailabilityMock.mockReturnValue(false);

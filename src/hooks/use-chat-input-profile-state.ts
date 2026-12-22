@@ -1,6 +1,15 @@
 import { useCallback } from "react";
-import { useIsMutating } from "@tanstack/react-query";
-import type { AgentProfileSummary } from "#/api/agent-profiles-service/agent-profiles-service.api";
+import {
+  useIsMutating,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { stampActiveLlmProfile } from "#/hooks/chat/record-model-switch-message";
+import { invalidateConversationQueries } from "#/hooks/mutation/conversation-mutation-utils";
+import { CONVERSATION_CONFIGURATION_QUERY_KEYS } from "#/hooks/query/query-keys";
+import AgentProfilesService, {
+  type AgentProfileSummary,
+} from "#/api/agent-profiles-service/agent-profiles-service.api";
 import { getStoredConversationMetadata } from "#/api/conversation-metadata-store";
 import { useNavigation } from "#/context/navigation-context";
 import { useAgentProfiles } from "#/hooks/query/use-agent-profiles";
@@ -26,7 +35,7 @@ export interface ChatInputProfileState {
   isLoading: boolean;
   isSwitching: boolean;
   isAvailable: boolean;
-  selectProfile: (profile: AgentProfileSummary) => void;
+  selectProfile: (profile: AgentProfileSummary, inPlace?: boolean) => void;
 }
 
 export function useChatInputProfileState(): ChatInputProfileState {
@@ -37,6 +46,31 @@ export function useChatInputProfileState(): ChatInputProfileState {
   const { data: agentProfiles, isLoading: isLoadingProfiles } =
     useAgentProfiles({ enabled: isAvailable });
   const createConversation = useCreateConversation();
+  const queryClient = useQueryClient();
+  const { mutate: switchAgent, isPending: switchingAgent } = useMutation({
+    mutationKey: ["switch-agent-profile", conversationId],
+    mutationFn: ({
+      id,
+      profileId,
+    }: {
+      id: string;
+      profileId: string;
+      model?: string | null;
+    }) => AgentProfilesService.switchAgent(id, profileId),
+    onSuccess: (_, { id, model }) => {
+      if (model) stampActiveLlmProfile(id, model);
+      invalidateConversationQueries(queryClient, id);
+      queryClient.invalidateQueries({
+        queryKey: CONVERSATION_CONFIGURATION_QUERY_KEYS.modelRouterAll,
+      });
+      queryClient.invalidateQueries({
+        queryKey: [
+          ...CONVERSATION_CONFIGURATION_QUERY_KEYS.llmSessionRuntimeAll,
+          id,
+        ],
+      });
+    },
+  });
   const activateProfile = useActivateAgentProfile();
   const activatingProfiles = useIsMutating({
     mutationKey: ACTIVATE_AGENT_PROFILE_MUTATION_KEY,
@@ -46,7 +80,10 @@ export function useChatInputProfileState(): ChatInputProfileState {
   });
   const isTaskRoute = conversationId?.startsWith("task-") ?? false;
   const isSwitching =
-    isTaskRoute || activatingProfiles > 0 || creatingConversations > 0;
+    isTaskRoute ||
+    switchingAgent ||
+    activatingProfiles > 0 ||
+    creatingConversations > 0;
 
   const isProjectAgentProfile = useIsProjectAgentProfile();
   const allProfiles = agentProfiles?.profiles ?? [];
@@ -66,7 +103,7 @@ export function useChatInputProfileState(): ChatInputProfileState {
     null;
 
   const selectProfile = useCallback(
-    (profile: AgentProfileSummary) => {
+    (profile: AgentProfileSummary, inPlace = false) => {
       if (isTaskRoute || !profile.id || profile.id === currentProfileId) return;
       if (!isInConversation) {
         useModelStore.getState().setHomeReasoningSelection(null);
@@ -74,6 +111,16 @@ export function useChatInputProfileState(): ChatInputProfileState {
         return;
       }
 
+      if (inPlace) {
+        if (conversationId && profile.agent_kind === "openhands") {
+          switchAgent({
+            id: conversationId,
+            profileId: profile.id,
+            model: profile.llm_profile_ref,
+          });
+        }
+        return;
+      }
       const metadata = conversationId
         ? getStoredConversationMetadata(conversationId)
         : null;
@@ -118,6 +165,7 @@ export function useChatInputProfileState(): ChatInputProfileState {
       isInConversation,
       isTaskRoute,
       navigate,
+      switchAgent,
     ],
   );
 

@@ -215,6 +215,7 @@ export function AgentProfilesLocalView() {
   const queryClient = useQueryClient();
   const canManageLlmProfiles = useCanManageOrgProfiles();
   const [instructionsFor, setInstructionsFor] = useState<string | null>(null);
+  const [modelSearch, setModelSearch] = useState("");
   const showToggleLlmSelector = useUnifiedAgentProfilesAvailability();
   // Edits must build on, and land after, the one-time `default` migration.
   const waitForMigration = useCallback(
@@ -411,6 +412,7 @@ export function AgentProfilesLocalView() {
   );
 
   const handleBackToList = useCallback(() => {
+    setModelSearch("");
     setViewMode("list");
     setEditingProfile(null);
     setSeedProfile(null);
@@ -668,11 +670,17 @@ export function AgentProfilesLocalView() {
   const hasMultipleAvailableLlmProfiles = selectedAvailableLlmRefs.length > 1;
 
   const setAllLlmProfilesAvailable = (checked: boolean) => {
+    // Disabling dynamic inclusion snapshots the full list, even during a search.
     setAvailableLlmProfileRefs(
-      checked ? "all" : firstLlmProfileRef ? [firstLlmProfileRef] : [],
+      checked ? "all" : llmProfiles.map(({ name }) => name),
     );
-    if (!checked && firstLlmProfileRef) setLlmProfileRef(firstLlmProfileRef);
   };
+  const query = modelSearch.trim().toLowerCase();
+  const matches = llmProfiles.filter(
+    ({ name, model }) =>
+      name.toLowerCase().includes(query) ||
+      model?.toLowerCase().includes(query),
+  );
 
   const toggleAvailableLlmProfile = (name: string, checked: boolean) => {
     setAvailableLlmProfileRefs((current) => {
@@ -705,6 +713,24 @@ export function AgentProfilesLocalView() {
   // @spec FF-001 — Profile validation feedback follows the host error role
   const llmPicker = (
     <div className="flex flex-col gap-2">
+      {llmProfiles.length > 0 && (
+        <div className="flex items-center gap-3">
+          <input
+            type="search"
+            data-testid="agent-profile-model-search"
+            className="min-w-0 flex-1 rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-contrast"
+            aria-label={t(I18nKey.SETTINGS$SEARCH_LLM_PROFILES)}
+            placeholder={t(I18nKey.SETTINGS$SEARCH_LLM_PROFILES)}
+            value={modelSearch}
+            onChange={(event) => setModelSearch(event.target.value)}
+          />
+          <span role="status" className="shrink-0 text-xs text-muted">
+            {matches.length
+              ? `${matches.length} / ${llmProfiles.length}`
+              : t(I18nKey.COMMON$NO_RESULTS)}
+          </span>
+        </div>
+      )}
       {llmProfiles.length > 0 ? (
         showToggleLlmSelector ? (
           <fieldset data-testid="agent-profile-llm-choices" className="min-w-0">
@@ -733,7 +759,7 @@ export function AgentProfilesLocalView() {
                 </div>
               </div>
               <div className="max-h-56 overflow-y-auto">
-                {llmProfiles.map((profile) => {
+                {matches.map((profile) => {
                   const isAvailable = selectedAvailableLlmRefs.includes(
                     profile.name,
                   );
@@ -840,7 +866,7 @@ export function AgentProfilesLocalView() {
               testId="agent-profile-llm-choices"
               name="agent-profile-llm"
               label={t(I18nKey.SETTINGS$AGENT_PROFILE_LLM_LABEL)}
-              choices={llmProfiles.map((profile) => ({
+              choices={matches.map((profile) => ({
                 name: profile.name,
                 description: profile.model,
               }))}
@@ -881,17 +907,13 @@ export function AgentProfilesLocalView() {
                 testId="agent-profile-available-llm-all"
                 name="agent-profile-available-llm-all"
                 isToggled={availableLlmProfileRefs === "all"}
-                onToggle={(checked) =>
-                  setAvailableLlmProfileRefs(
-                    checked ? "all" : llmProfileRef ? [llmProfileRef] : [],
-                  )
-                }
+                onToggle={setAllLlmProfilesAvailable}
               >
                 {t(I18nKey.SETTINGS$AGENT_PROFILE_AVAILABLE_LLM_ALL)}
               </SettingsSwitch>
               {availableLlmProfileRefs === "all" ? null : (
                 <div className="flex flex-col gap-2.5">
-                  {llmProfiles.map((profile) => (
+                  {matches.map((profile) => (
                     <div key={profile.name} className="flex flex-col gap-0.5">
                       <SettingsSwitch
                         testId={`agent-profile-available-llm-${profile.name}`}

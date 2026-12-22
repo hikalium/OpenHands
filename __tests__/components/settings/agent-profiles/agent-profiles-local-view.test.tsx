@@ -11,6 +11,7 @@ import AgentProfilesSettingsRoute from "#/routes/agent-profiles-settings";
 import AgentProfilesService from "#/api/agent-profiles-service/agent-profiles-service.api";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
 import { ensureDefaultAgentProfileMigrated } from "#/hooks/use-migrate-default-agent-profile";
+import { I18nKey } from "#/i18n/declaration";
 import { NavigationLink } from "#/components/shared/navigation-link";
 import {
   NavigationProvider,
@@ -301,7 +302,7 @@ describe("AgentProfilesLocalView save mapping", () => {
         <MemoryRouter initialEntries={["/agents"]}>
           <TestNavigationProvider>
             <NavigationLink to="/agents" data-testid="agents-sidebar-link">
-              Agent
+              {I18nKey.SIDEBAR$AGENTS}
             </NavigationLink>
             <AgentProfilesSettingsRoute />
           </TestNavigationProvider>
@@ -1491,6 +1492,69 @@ describe("AgentProfilesLocalView save mapping", () => {
     await user.click(fastChoice);
     await user.click(screen.getByTestId("save-agent-profile-btn"));
 
+    await waitFor(() => expect(saveMutate).toHaveBeenCalledTimes(1));
+    expect(saveMutate.mock.calls[0][0].profile).toMatchObject({
+      llm_profile_ref: "fast",
+      available_llm_profile_refs: ["default", "fast"],
+    });
+  });
+
+  it("expands all into explicit selections and filters without losing the default", async () => {
+    llmProfilesData = {
+      profiles: [
+        { name: "default", model: "gpt-5" },
+        { name: "fast", model: "gpt-5-mini" },
+        { name: "umbreon", model: "openai/Qwen4:IQ4_XS" },
+      ],
+      active_profile: "default",
+    };
+    vi.mocked(AgentProfilesService.getProfile).mockResolvedValue({
+      name: "my-agent",
+      profile: {
+        schema_version: 1,
+        id: "p-1",
+        name: "my-agent",
+        revision: 1,
+        agent_kind: "openhands",
+        llm_profile_ref: "fast",
+        available_llm_profile_refs: "all",
+      },
+    } as never);
+    emitControl = {
+      agentType: "openhands",
+      isValid: true,
+      isDirty: false,
+      buildAgentProfileFields: () => ({
+        agent_kind: "openhands",
+        mcp_server_refs: null,
+      }),
+      credentials: { isDirty: false, save: vi.fn(), reset: vi.fn() },
+    };
+    renderView();
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId("edit-agent-profile"));
+    const search = await screen.findByTestId("agent-profile-model-search");
+    await user.type(search, "qWeN4");
+    expect(screen.queryByTestId("agent-profile-available-llm-fast")).toBeNull();
+    await user.click(screen.getByTestId("agent-profile-available-llm-all"));
+    const choice = screen.getByTestId("agent-profile-available-llm-umbreon");
+    expect(choice).toBeChecked();
+    expect(choice).toBeEnabled();
+    await user.click(choice);
+    await user.clear(search);
+    await user.type(search, " FAST ");
+    expect(screen.getByTestId("agent-profile-default-llm-fast")).toBeChecked();
+    expect(
+      screen.queryByTestId("agent-profile-available-llm-umbreon"),
+    ).toBeNull();
+    await user.clear(search);
+    expect(
+      screen.getByTestId("agent-profile-available-llm-default"),
+    ).toBeChecked();
+    expect(
+      screen.getByTestId("agent-profile-available-llm-umbreon"),
+    ).not.toBeChecked();
+    await user.click(screen.getByTestId("save-agent-profile-btn"));
     await waitFor(() => expect(saveMutate).toHaveBeenCalledTimes(1));
     expect(saveMutate.mock.calls[0][0].profile).toMatchObject({
       llm_profile_ref: "fast",

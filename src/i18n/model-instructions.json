@@ -124,5 +124,23 @@
     "uk": "Інструкції змінилися. Перевірте останню версію.",
     "ca": "Les instruccions han canviat. Revisa la darrera versió.",
     "id": "Instruksi berubah. Periksa versi terbaru."
+  },
+  "SETTINGS$SEARCH_LLM_PROFILES": {
+    "en": "Search by profile or model name",
+    "ja": "プロファイル名・モデル名で検索",
+    "zh-CN": "搜索配置名称或模型名称",
+    "zh-TW": "搜尋設定檔名稱或模型名稱",
+    "ko-KR": "프로필 또는 모델 이름 검색",
+    "no": "Søk etter profil- eller modellnavn",
+    "it": "Cerca per nome del profilo o del modello",
+    "pt": "Pesquisar por nome de perfil ou modelo",
+    "es": "Buscar por nombre de perfil o modelo",
+    "ar": "ابحث باسم الملف الشخصي أو النموذج",
+    "fr": "Rechercher par nom de profil ou de modèle",
+    "tr": "Profil veya model adına göre ara",
+    "de": "Nach Profil- oder Modellnamen suchen",
+    "uk": "Пошук за назвою профілю або моделі",
+    "ca": "Cerca per nom de perfil o model",
+    "id": "Cari nama profil atau model"
   }
 }

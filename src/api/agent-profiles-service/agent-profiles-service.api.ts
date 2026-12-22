@@ -25,7 +25,11 @@ import type {
   ActivateAgentProfileResponse,
   ExposeSecretsMode,
 } from "@openhands/typescript-client";
-import { getAgentServerClientOptions } from "../agent-server-client-options";
+import { HttpClient } from "@openhands/typescript-client";
+import {
+  getAgentServerClientOptions,
+  getAgentServerHttpClientOptions,
+} from "../agent-server-client-options";
 import { getActiveBackend } from "../backend-registry/active-store";
 import {
   listCloudAgentProfiles,
@@ -58,7 +62,24 @@ export type {
   ActivateAgentProfileResponse,
 };
 
+// Local extension to the published Agent Profiles API.
+class ConversationProfileClient extends HttpClient {
+  async switchAgent(conversationId: string, profileId: string) {
+    await this.post(
+      `/api/conversations/${encodeURIComponent(conversationId)}/switch_agent_profile`,
+      { agent_profile_id: profileId },
+    );
+  }
+}
+
 class AgentProfilesService {
+  static async switchAgent(conversationId: string, profileId: string) {
+    if (isCloud()) throw new Error("Local backend required");
+    return new ConversationProfileClient(
+      getAgentServerHttpClientOptions({ conversationId }),
+    ).switchAgent(conversationId, profileId);
+  }
+
   static async listProfiles(): Promise<AgentProfileListResponse> {
     if (isCloud()) return listCloudAgentProfiles();
     return new AgentProfilesClient(
