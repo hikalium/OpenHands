@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Info, Pencil, Trash2 } from "lucide-react";
+import { Info, NotebookPen, Pencil, Trash2 } from "lucide-react";
+import { ModelInstructionsEditor } from "#/components/features/settings/llm-profiles/model-instructions";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { ensureDefaultAgentProfileMigrated } from "#/hooks/use-migrate-default-agent-profile";
 import { useTranslation } from "react-i18next";
@@ -213,6 +214,7 @@ export function AgentProfilesLocalView() {
   const { data: settings } = useSettings();
   const queryClient = useQueryClient();
   const canManageLlmProfiles = useCanManageOrgProfiles();
+  const [instructionsFor, setInstructionsFor] = useState<string | null>(null);
   const showToggleLlmSelector = useUnifiedAgentProfilesAvailability();
   // Edits must build on, and land after, the one-time `default` migration.
   const waitForMigration = useCallback(
@@ -686,6 +688,20 @@ export function AgentProfilesLocalView() {
     });
   };
 
+  const instructionButton = (name: string) =>
+    !isCloud && canManageLlmProfiles ? (
+      <button
+        type="button"
+        className={settingsListIconActionButtonClassName}
+        title={t(I18nKey.MODEL_INSTRUCTIONS$TITLE)}
+        data-testid={`model-instructions-${name}`}
+        aria-label={`${t(I18nKey.MODEL_INSTRUCTIONS$TITLE)} ${name}`}
+        onClick={() => setInstructionsFor(name)}
+      >
+        <NotebookPen size={16} />
+      </button>
+    ) : null;
+
   // @spec FF-001 — Profile validation feedback follows the host error role
   const llmPicker = (
     <div className="flex flex-col gap-2">
@@ -777,6 +793,7 @@ export function AgentProfilesLocalView() {
                           </span>
                         </label>
                       ) : null}
+                      {instructionButton(profile.name)}
                       {canManageLlmProfiles ? (
                         <button
                           type="button"
@@ -819,6 +836,7 @@ export function AgentProfilesLocalView() {
         ) : (
           <div className="flex flex-col gap-3">
             <ProfileChoiceList
+              renderAction={instructionButton}
               testId="agent-profile-llm-choices"
               name="agent-profile-llm"
               label={t(I18nKey.SETTINGS$AGENT_PROFILE_LLM_LABEL)}
@@ -1042,6 +1060,12 @@ export function AgentProfilesLocalView() {
         llmPicker={llmPicker}
       />
 
+      {instructionsFor && (
+        <ModelInstructionsEditor
+          name={instructionsFor}
+          onClose={() => setInstructionsFor(null)}
+        />
+      )}
       {llmEditorTarget ? (
         <ApiKeyModalBase
           isOpen

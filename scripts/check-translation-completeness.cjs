@@ -159,7 +159,7 @@ module.exports = {
 if (require.main === module) {
   // Load the translation file
   const translationJsonPath = path.join(__dirname, '../src/i18n/translation.json');
-  const translationJson = require(translationJsonPath);
+  const translationJson = { ...require(translationJsonPath), ...require('../src/i18n/model-instructions.json') };
 
   const { missingTranslations, extraLanguages, untranslatedKeys } =
     checkTranslations(translationJson, getSupportedLanguageCodes());

@@ -16,6 +16,7 @@ interface ProfileChoiceListProps {
   selected: string;
   onSelect: (name: string) => void;
   onEdit?: (name: string) => void;
+  renderAction?: (name: string) => React.ReactNode;
   onDelete?: (name: string) => void;
   disabled?: boolean;
 }
@@ -28,6 +29,7 @@ export function ProfileChoiceList({
   selected,
   onSelect,
   onEdit,
+  renderAction,
   onDelete,
   disabled = false,
 }: ProfileChoiceListProps) {
@@ -70,6 +72,7 @@ export function ProfileChoiceList({
                 ) : null}
               </span>
             </label>
+            {choice.selectable !== false && renderAction?.(choice.name)}
             {choice.selectable !== false && onEdit ? (
               <button
                 type="button"

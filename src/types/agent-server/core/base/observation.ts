@@ -390,6 +390,12 @@ export interface ClassifyAndSwitchLLMObservation extends ObservationBase<"Classi
 }
 
 export type Observation =
+  | {
+      kind: "EditModelInstructionsObservation";
+      review_id?: string | null;
+      is_error: boolean;
+      content: Array<TextContent | ImageContent>;
+    }
   | AskUserObservation
   | MCPToolObservation
   | FinishObservation

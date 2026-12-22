@@ -68,6 +68,7 @@ export const isGroupableEvent = (
     }
     if (
       event.observation.kind === "TaskTrackerObservation" ||
+      event.observation.kind === "EditModelInstructionsObservation" ||
       event.observation.kind === "AskUserObservation"
     ) {
       return false;

@@ -36,6 +36,7 @@ import { getSingleToolEvent } from "./event-message-components/event-group-summa
 import { EventGroup } from "./event-message-components/event-group";
 import { ThoughtEventMessage } from "./event-message-components/thought-event-message";
 import { DecisionCard } from "./event-message-components/decision-card";
+import { InstructionReviewCard } from "#/components/features/settings/llm-profiles/model-instructions";
 import { indexDecisionClosures } from "#/utils/decision-closures";
 import { getStepKey, StepDisclosureContext } from "./step-disclosure-context";
 import { useModelStore } from "#/stores/model-store";
@@ -457,6 +458,20 @@ export const Messages: React.FC<MessagesProps> = React.memo(
       const action = isObservationEvent(event)
         ? actionById.get(event.action_id)
         : undefined;
+      if (
+        isObservationEvent(event) &&
+        event.observation.kind === "EditModelInstructionsObservation" &&
+        !event.observation.is_error &&
+        event.observation.review_id
+      ) {
+        return (
+          <InstructionReviewCard
+            key={event.observation.review_id}
+            id={event.observation.review_id}
+            readOnly={readOnly}
+          />
+        );
+      }
       if (
         isObservationEvent(event) &&
         event.observation.kind === "AskUserObservation" &&
